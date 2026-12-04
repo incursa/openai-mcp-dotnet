@@ -163,7 +163,7 @@ public static class OpenAiFileContext
             resource["path"] is not JsonValue pathValue ||
             !pathValue.TryGetValue<string>(out var candidate) ||
             string.IsNullOrWhiteSpace(candidate) ||
-            !Path.IsPathFullyQualified(candidate))
+            !IsPortableFullyQualifiedPath(candidate))
         {
             return false;
         }
@@ -171,6 +171,39 @@ public static class OpenAiFileContext
         path = candidate;
         return true;
     }
+
+    private static bool IsPortableFullyQualifiedPath(string candidate)
+    {
+        if (candidate.IndexOf('\0') >= 0)
+        {
+            return false;
+        }
+
+        if (candidate[0] == '/')
+        {
+            return true;
+        }
+
+        if (candidate.Length >= 3 &&
+            char.IsAsciiLetter(candidate[0]) &&
+            candidate[1] == ':' &&
+            IsDirectorySeparator(candidate[2]))
+        {
+            return true;
+        }
+
+        if (candidate.Length >= 5 && candidate[0] == '\\' && candidate[1] == '\\')
+        {
+            int serverEnd = candidate.IndexOfAny(['\\', '/'], 2);
+            return serverEnd > 2 &&
+                serverEnd < candidate.Length - 1 &&
+                candidate.IndexOfAny(['\\', '/'], serverEnd + 1) > serverEnd + 1;
+        }
+
+        return Path.IsPathFullyQualified(candidate);
+    }
+
+    private static bool IsDirectorySeparator(char value) => value is '\\' or '/';
 
     public static JsonObject CreateReadMetadata(OpenAiResourceRepresentation representation) => new()
     {

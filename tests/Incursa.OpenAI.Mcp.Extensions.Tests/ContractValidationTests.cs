@@ -72,7 +72,18 @@ public sealed class ContractValidationTests
         OpenAiFileContext.TryGetOpenedFilePath(metadata, out var path).ShouldBeTrue();
         path.ShouldBe(@"C:\data\example.txt");
         OpenAiFileContext.TryGetOpenedFilePath(
+            new JsonObject { [OpenAiMcpConstants.ResourceMetadata] = new JsonObject { ["path"] = "/srv/data/example.txt" } },
+            out var unixPath).ShouldBeTrue();
+        unixPath.ShouldBe("/srv/data/example.txt");
+        OpenAiFileContext.TryGetOpenedFilePath(
+            new JsonObject { [OpenAiMcpConstants.ResourceMetadata] = new JsonObject { ["path"] = @"\\server\share\example.txt" } },
+            out var uncPath).ShouldBeTrue();
+        uncPath.ShouldBe(@"\\server\share\example.txt");
+        OpenAiFileContext.TryGetOpenedFilePath(
             new JsonObject { [OpenAiMcpConstants.ResourceMetadata] = new JsonObject { ["path"] = "relative.txt" } },
+            out _).ShouldBeFalse();
+        OpenAiFileContext.TryGetOpenedFilePath(
+            new JsonObject { [OpenAiMcpConstants.ResourceMetadata] = new JsonObject { ["path"] = @"C:relative.txt" } },
             out _).ShouldBeFalse();
     }
 }
