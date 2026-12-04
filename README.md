@@ -1,0 +1,33 @@
+# Incursa OpenAI MCP Extensions for .NET
+
+Reusable .NET libraries for OpenAI-specific MCP extensions, vendor-neutral MCP Events, and privately installable interactive MCP applications.
+
+The libraries extend the official [Model Context Protocol C# SDK](https://github.com/modelcontextprotocol/csharp-sdk). They do not replace or fork it. Browser applications use the official MCP Apps and OpenAI JavaScript bridges; the .NET packages implement server responsibilities and shared wire contracts.
+
+## Packages
+
+- `Incursa.OpenAI.Mcp.Extensions` — OpenAI entrypoint metadata, capability negotiation, settings, mentions, extended forms, deep links, file integration, and shared extension contracts.
+- `Incursa.Mcp.Extensions.Events` — vendor-neutral event definitions, subscription contracts, profiles, identities, cursors, and storage abstractions.
+- `Incursa.Mcp.Extensions.Events.AspNetCore` — ASP.NET Core registration, secure webhook subscription and delivery, authorization, retry policy, and observability.
+
+The sample under `samples/Incursa.OpenAI.Mcp.ReferenceApp` demonstrates incremental adoption with synthetic business records. It is not an ERP implementation.
+
+## Build and test
+
+```powershell
+dotnet restore Incursa.OpenAI.Mcp.slnx
+dotnet build Incursa.OpenAI.Mcp.slnx -c Release --no-restore
+dotnet test Incursa.OpenAI.Mcp.slnx -c Release --no-build
+dotnet pack Incursa.OpenAI.Mcp.slnx -c Release --no-build -o nupkgs
+```
+
+## Design boundaries
+
+- Vendor-neutral Events packages never depend on OpenAI extension packages.
+- OpenAI packages expose only capabilities configured and implemented by the server.
+- OpenAI's webhook-only Events profile is explicit and separate from SEP-3415 Beta.
+- Polling and streaming are not advertised until implemented and tested.
+- Browser-only host methods stay in the official JavaScript SDKs.
+- Host qualification is recorded separately from protocol conformance.
+
+Start with [architecture](docs/architecture.md), [incremental adoption](docs/incremental-adoption.md), and [private installation](docs/private-installation.md).

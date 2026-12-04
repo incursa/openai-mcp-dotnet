@@ -1,0 +1,62 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Incursa.Mcp.Extensions.Events;
+
+/// <summary>Describes an event a server can emit.</summary>
+public sealed record EventDefinition(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("description")] string? Description,
+    [property: JsonPropertyName("schema")] JsonElement Schema);
+
+/// <summary>A cursor-paginated event definition page.</summary>
+public sealed record EventDefinitionPage(
+    [property: JsonPropertyName("events")] IReadOnlyList<EventDefinition> Events,
+    [property: JsonPropertyName("nextCursor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NextCursor = null);
+
+/// <summary>Webhook transport capability advertised by this implementation.</summary>
+public sealed record WebhookEventCapability(
+    [property: JsonPropertyName("subscribe")] bool Subscribe = true,
+    [property: JsonPropertyName("unsubscribe")] bool Unsubscribe = true,
+    [property: JsonPropertyName("refresh")] bool Refresh = true);
+
+/// <summary>Implemented Events capability. Poll and stream are intentionally absent.</summary>
+public sealed record EventCapability(
+    [property: JsonPropertyName("webhook")] WebhookEventCapability Webhook,
+    [property: JsonPropertyName("listChanged")] bool ListChanged = false);
+
+/// <summary>Creates or idempotently refreshes a webhook subscription.</summary>
+public sealed record CreateEventSubscriptionRequest(
+    string PrincipalId,
+    Uri CallbackUrl,
+    string EventName,
+    JsonElement Arguments,
+    TimeSpan RequestedTtl);
+
+/// <summary>Cancels a subscription owned by a principal.</summary>
+public sealed record CancelEventSubscriptionRequest(string PrincipalId, string SubscriptionId);
+
+/// <summary>A durable webhook subscription.</summary>
+public sealed record EventSubscription(
+    string Id,
+    string Identity,
+    string PrincipalId,
+    Uri CallbackUrl,
+    string EventName,
+    JsonElement Arguments,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset ExpiresAt,
+    string ProtectedSecret,
+    string? PreviousProtectedSecret = null,
+    DateTimeOffset? PreviousSecretExpiresAt = null,
+    string? Cursor = null,
+    bool Suspended = false);
+
+/// <summary>An event instance delivered to a subscriber.</summary>
+public sealed record EventEnvelope(
+    [property: JsonPropertyName("eventId")] string EventId,
+    [property: JsonPropertyName("event")] string EventName,
+    [property: JsonPropertyName("createdAt")] DateTimeOffset CreatedAt,
+    [property: JsonPropertyName("data")] JsonElement Data,
+    [property: JsonPropertyName("cursor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Cursor = null,
+    [property: JsonPropertyName("truncated"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Truncated = false);

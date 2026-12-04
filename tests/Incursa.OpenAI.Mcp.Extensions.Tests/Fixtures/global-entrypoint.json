@@ -1,0 +1,12 @@
+{
+  "ui": {
+    "resourceUri": "ui://bits-and-bolts/library"
+  },
+  "openai/ui": {
+    "entrypoints": [
+      {
+        "type": "global"
+      }
+    ]
+  }
+}

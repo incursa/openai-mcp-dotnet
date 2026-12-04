@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Incursa.Mcp.Extensions.Events</PackageId>
+    <Description>Vendor-neutral MCP Events contracts and subscription lifecycle abstractions.</Description>
+    <PackageTags>mcp;events;webhooks;subscriptions</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

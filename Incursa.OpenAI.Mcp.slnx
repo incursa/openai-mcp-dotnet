@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Incursa.OpenAI.Mcp.Extensions/Incursa.OpenAI.Mcp.Extensions.csproj" />
+    <Project Path="src/Incursa.Mcp.Extensions.Events/Incursa.Mcp.Extensions.Events.csproj" />
+    <Project Path="src/Incursa.Mcp.Extensions.Events.AspNetCore/Incursa.Mcp.Extensions.Events.AspNetCore.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Incursa.OpenAI.Mcp.ReferenceApp/Incursa.OpenAI.Mcp.ReferenceApp.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Incursa.OpenAI.Mcp.Extensions.Tests/Incursa.OpenAI.Mcp.Extensions.Tests.csproj" />
+    <Project Path="tests/Incursa.Mcp.Extensions.Events.Tests/Incursa.Mcp.Extensions.Events.Tests.csproj" />
+    <Project Path="tests/Incursa.OpenAI.Mcp.ReferenceApp.Tests/Incursa.OpenAI.Mcp.ReferenceApp.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,15 @@
+# Upstream references
+
+These revisions define the implementation and conformance baseline. Release history and point-in-time verification belong here rather than in package usage guidance.
+
+| Upstream | Reference | Purpose |
+| --- | --- | --- |
+| Model Context Protocol C# SDK | `v2.4.1`, `668a3f817e379f3b74353328ea75b9ac476c56eb` | Runtime, ASP.NET Core hosting, Apps, Skills, and Tasks packages |
+| MCP Apps | `v2.0.4`, `7af9a75da720b8a81be0f9aff47b25f75e9530ad` | Browser bridge and portable app behavior |
+| OpenAI MCP Extensions | `node-v0.2.1` / `python-v0.2.1`, `36f8b38df179144b44d157133bbc5f7c6e353ace` | OpenAI wire contracts and reference fixtures |
+| MCP Events | `c77b84395eff0ae32f53b0516c2214fe276ed050` | SEP-3415 Beta normative Events contract |
+| Standard Webhooks | `20230288158cf2161550b5943c10311bff6cd06d` | Webhook signing contract |
+| apps-sdk-ui | `v0.2.2`, `5a30ccba75283dd826ee99dfc506d87fde420a9f` | Optional browser UI components |
+| OpenAI Apps SDK examples | `18cc38e78a968712c357bacdc3c79fead5bfc6b4` | Reference application patterns |
+
+The historical MCP Events design sketch is rationale only. SEP-3415 Beta is normative. OpenAI's documented ChatGPT profile remains a distinct webhook-only compatibility profile.
