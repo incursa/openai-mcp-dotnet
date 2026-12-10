@@ -41,6 +41,7 @@ internal static class ReferenceMcpRegistration
 
         return builder.WithOpenAiEntrypoints(app, ui, new OpenAiGlobalEntryPoint(), new OpenAiThreadEntryPoint())
             .WithResources([project])
+            .WithTools<ReferenceFormTool>()
             .WithOpenAiMentionSearch(
                 "reference_search_mentions", "Searches visible synthetic projects for composer mentions.", SearchMentionsAsync);
     }

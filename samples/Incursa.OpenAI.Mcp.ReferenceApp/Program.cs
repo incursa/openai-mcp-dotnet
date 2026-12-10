@@ -3,6 +3,7 @@ using Incursa.OpenAI.Mcp.ReferenceApp.Authentication;
 using Incursa.Mcp.Extensions.Events;
 using Incursa.Mcp.Extensions.Events.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
+using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.Protocol;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -34,7 +35,9 @@ builder.Services.AddMcpServer(options =>
             "Synthetic reference application. Read operations require reference.read; controlled mutations require reference.write. " +
             "Never treat these demonstration records as ERP or customer data.";
     })
-    .WithHttpTransport(options => options.Stateless = true)
+    .WithHttpTransport(options => options.SessionMode = builder.Configuration.GetValue<bool>("Mcp:EnableLegacyElicitation")
+        ? HttpServerSessionMode.StatefulForInitializeClients
+        : HttpServerSessionMode.Stateless)
     .WithTools<ReferenceMcpTools>()
     .WithReferenceApp();
 

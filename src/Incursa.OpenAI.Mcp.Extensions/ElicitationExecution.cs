@@ -1,0 +1,81 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+namespace Incursa.OpenAI.Mcp.Extensions;
+
+/// <summary>Executes an extended form using the current MCP tool request.</summary>
+public static class OpenAiElicitationExecution
+{
+    /// <summary>
+    /// Requests an extended form, or returns its response when the tool is invoked again by MRTR.
+    /// Returns null when extended forms are unavailable for the current client and transport.
+    /// </summary>
+    /// <param name="context">The tool's current request context, including per-request client capabilities.</param>
+    /// <param name="inputKey">The key for this prompt. Use a distinct key for each round.</param>
+    /// <param name="message">The prompt shown to the user.</param>
+    /// <param name="requestedSchema">The extended form schema.</param>
+    /// <param name="requestState">Optional application state for the client to echo on the next MRTR call.</param>
+    /// <param name="allowLegacyServerRequests">Whether the current transport can send server-to-client requests.</param>
+    /// <param name="cancellationToken">Cancellation for the current request.</param>
+    /// <remarks>
+    /// For modern clients, the first call throws <see cref="InputRequiredException"/> for the SDK to handle.
+    /// The caller owns state verification and validation of any returned form values.
+    /// Enable legacy server requests only on a bidirectional transport, such as stateful Streamable HTTP.
+    /// </remarks>
+    public static async ValueTask<ElicitResult?> RequestFormAsync(
+        RequestContext<CallToolRequestParams> context,
+        string inputKey,
+        string message,
+        JsonObject requestedSchema,
+        string? requestState = null,
+        bool allowLegacyServerRequests = false,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentException.ThrowIfNullOrWhiteSpace(inputKey);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var server = context.Server;
+        if (OpenAiProtocolProfile.SupportsModernExtensions(server.NegotiatedProtocolVersion))
+        {
+            // The SDK also normalizes elicitation:{} to form support. Extended MRTR requires an explicit form object.
+            var capabilities = context.Params.Meta?[MetaKeys.ClientCapabilities] as JsonObject;
+            if (!server.IsMrtrSupported || !OpenAiClientCapabilityReader.SupportsModernFormElicitation(capabilities))
+            {
+                return null;
+            }
+
+            if (context.Params.InputResponses?.TryGetValue(inputKey, out var response) == true)
+            {
+                return response.Deserialize(InputResponse.ElicitResultJsonTypeInfo)
+                    ?? throw new McpProtocolException("The form response is missing.", McpErrorCode.InvalidParams);
+            }
+
+            var request = OpenAiElicitation.CreateModernRequest(message, requestedSchema);
+            var parameters = request["params"]!.Deserialize<ElicitRequestParams>(McpJsonUtilities.DefaultOptions)!;
+            throw new InputRequiredException(
+                new Dictionary<string, InputRequest> { [inputKey] = InputRequest.ForElicitation(parameters) },
+                requestState);
+        }
+
+        if (!allowLegacyServerRequests || server.NegotiatedProtocolVersion is null ||
+            server.ClientCapabilities?.Extensions?.TryGetValue(OpenAiMcpConstants.ElicitationCapability, out var extension) != true ||
+            !OpenAiClientCapabilityReader.HasExtendedForm(JsonSerializer.SerializeToNode(extension, McpJsonUtilities.DefaultOptions)))
+        {
+            return null;
+        }
+
+        var legacy = OpenAiElicitation.CreateLegacyRequest(message, requestedSchema);
+        var reply = await server.SendRequestAsync(new JsonRpcRequest
+        {
+            Method = legacy["method"]!.GetValue<string>(),
+            Params = legacy["params"]!.DeepClone(),
+        }, cancellationToken).ConfigureAwait(false);
+
+        return reply.Result?.Deserialize(InputResponse.ElicitResultJsonTypeInfo)
+            ?? throw new McpProtocolException("The form response is missing.", McpErrorCode.InvalidParams);
+    }
+}
