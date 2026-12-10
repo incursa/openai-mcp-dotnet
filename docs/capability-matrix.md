@@ -2,6 +2,8 @@
 
 This matrix states library responsibility and intended support. Live-host status is recorded in verification evidence, not inferred from protocol tests.
 
+See the [live-host qualification checklist and evidence](live-host-qualification.md).
+
 | Capability | .NET server/shared | Browser/host | Compatibility note |
 | --- | --- | --- | --- |
 | Global entrypoint | Supported metadata | Official JS bridge | Global tool accepts `{}` |

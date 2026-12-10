@@ -1,0 +1,304 @@
+2026-12-09T22:08:42-07:00
+curl 8.14.1 (x86_64-pc-linux-gnu) libcurl/8.14.1 OpenSSL/3.5.10 zlib/1.3.1 brotli/1.1.0 zstd/1.5.7 libidn2/2.3.8 libpsl/0.21.2 libssh2/1.11.1 nghttp2/1.64.0 nghttp3/1.8.0 librtmp/2.3 OpenLDAP/2.6.10
+Release-Date: 2025-06-04, security patched: 8.14.1-2+deb13u7
+Protocols: dict file ftp ftps gopher gophers http https imap imaps ipfs ipns ldap ldaps mqtt pop3 pop3s rtmp rtsp scp sftp smb smbs smtp smtps telnet tftp ws wss
+Features: alt-svc AsynchDNS brotli GSS-API HSTS HTTP2 HTTP3 HTTPS-proxy IDN IPv6 Kerberos Largefile libz NTLM PSL SPNEGO SSL threadsafe TLS-SRP UnixSockets zstd
+
+=== GET /health ===
+$ curl --noproxy '*' --max-time 10 --silent --show-error --verbose http://127.0.0.1:41517/health
+*   Trying 127.0.0.1:41517...
+* Connected to 127.0.0.1 (127.0.0.1) port 41517
+* using HTTP/1.x
+> GET /health HTTP/1.1
+> Host: 127.0.0.1:41517
+> User-Agent: curl/8.14.1
+> Accept: */*
+> 
+* Request completely sent off
+< HTTP/1.1 200 OK
+< Content-Type: application/json; charset=utf-8
+< Date: Thu, 10 Dec 2026 05:08:45 GMT
+< Server: Kestrel
+< Transfer-Encoding: chunked
+< 
+{ [110 bytes data]
+* Connection #0 to host 127.0.0.1 left intact
+{"status":"ok","server":"incursa-openai-mcp-reference","transport":"streamable-http","data":"synthetic"}
+curl exit status: 0
+
+=== GET /extension-metadata ===
+$ curl --noproxy '*' --max-time 10 --silent --show-error --verbose http://127.0.0.1:41517/extension-metadata
+*   Trying 127.0.0.1:41517...
+* Connected to 127.0.0.1 (127.0.0.1) port 41517
+* using HTTP/1.x
+> GET /extension-metadata HTTP/1.1
+> Host: 127.0.0.1:41517
+> User-Agent: curl/8.14.1
+> Accept: */*
+> 
+* Request completely sent off
+< HTTP/1.1 200 OK
+< Content-Type: application/json; charset=utf-8
+< Date: Thu, 10 Dec 2026 05:08:45 GMT
+< Server: Kestrel
+< Transfer-Encoding: chunked
+< 
+{ [1136 bytes data]
+* Connection #0 to host 127.0.0.1 left intact
+{"tool":{"name":"reference_open_app","description":"Opens the synthetic project reference application.","inputSchema":{"type":"object","additionalProperties":false,"properties":{}},"_meta":{"ui":{"resourceUri":"ui://incursa-reference/index.html"},"openai/ui":{"entrypoints":[{"type":"global"},{"type":"thread"},{"type":"file","extensions":[".json",".csv"]}]}}},"mentionTool":{"name":"reference_search_mentions","description":"Searches synthetic projects for composer mentions.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"query":{"type":"string"}}},"annotations":{"readOnlyHint":true},"_meta":{"ui":{"visibility":["app"]}}},"resourceMetadata":{"openai/ui":{"availableDisplayModes":["inline","fullscreen"],"preferredDisplayMode":"inline"}},"capabilities":{"extensions":{"openai/elicitation":{"form":{}},"openai/mentions":{"searchTool":"reference_search_mentions"},"openai/message":{},"openai/model-context":{},"openai/settings":{"readTool":"reference_read_settings","updateTool":"reference_update_settings"}}},"fallback":"Hosts without OpenAI extensions may still call the standard MCP tools."}
+curl exit status: 0
+
+=== Unauthenticated initialize ===
+$ curl --noproxy '*' --max-time 10 --silent --show-error --verbose -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' --data-binary '{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"8.14.1"}}}' http://127.0.0.1:41517/mcp
+*   Trying 127.0.0.1:41517...
+* Connected to 127.0.0.1 (127.0.0.1) port 41517
+* using HTTP/1.x
+> POST /mcp HTTP/1.1
+> Host: 127.0.0.1:41517
+> User-Agent: curl/8.14.1
+> Content-Type: application/json
+> Accept: application/json, text/event-stream
+> Content-Length: 154
+> 
+} [154 bytes data]
+* upload completely sent off: 154 bytes
+< HTTP/1.1 401 Unauthorized
+< Content-Length: 0
+< Date: Thu, 10 Dec 2026 05:08:45 GMT
+< Server: Kestrel
+< 
+* Connection #0 to host 127.0.0.1 left intact
+curl exit status: 0
+
+=== Authenticated initialize ===
+$ curl --noproxy '*' --max-time 10 --silent --show-error --verbose -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H 'X-Demo-User: demo-user' -H 'X-Demo-Tenant: demo' -H 'X-Demo-Scopes: reference.read' --data-binary '{"jsonrpc":"2.0","method":"initialize","id":2,"params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"8.14.1"}}}' http://127.0.0.1:41517/mcp
+*   Trying 127.0.0.1:41517...
+* Connected to 127.0.0.1 (127.0.0.1) port 41517
+* using HTTP/1.x
+> POST /mcp HTTP/1.1
+> Host: 127.0.0.1:41517
+> User-Agent: curl/8.14.1
+> Content-Type: application/json
+> Accept: application/json, text/event-stream
+> X-Demo-User: demo-user
+> X-Demo-Tenant: demo
+> X-Demo-Scopes: reference.read
+> Content-Length: 154
+> 
+} [154 bytes data]
+* upload completely sent off: 154 bytes
+< HTTP/1.1 200 OK
+< Content-Type: text/event-stream
+< Date: Thu, 10 Dec 2026 05:08:45 GMT
+< Server: Kestrel
+< Cache-Control: no-cache,no-store
+< Content-Encoding: identity
+< Transfer-Encoding: chunked
+< X-Accel-Buffering: no
+< 
+{ [409 bytes data]
+* Connection #0 to host 127.0.0.1 left intact
+event: message
+data: {"result":{"protocolVersion":"2025-11-25","capabilities":{"logging":{},"tools":{}},"serverInfo":{"name":"incursa-openai-mcp-reference","version":"0.1.0"},"instructions":"Synthetic reference application. Read operations require reference.read; controlled mutations require reference.write. Never treat these demonstration records as ERP or customer data."},"id":2,"jsonrpc":"2.0"}
+
+curl exit status: 0
+
+=== notifications/initialized ===
+$ curl --noproxy '*' --max-time 10 --silent --show-error --verbose -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H 'X-Demo-User: demo-user' -H 'X-Demo-Tenant: demo' -H 'X-Demo-Scopes: reference.read' -H 'MCP-Protocol-Version: 2025-11-25' --data-binary '{"jsonrpc":"2.0","method":"notifications/initialized"}' http://127.0.0.1:41517/mcp
+*   Trying 127.0.0.1:41517...
+* Connected to 127.0.0.1 (127.0.0.1) port 41517
+* using HTTP/1.x
+> POST /mcp HTTP/1.1
+> Host: 127.0.0.1:41517
+> User-Agent: curl/8.14.1
+> Content-Type: application/json
+> Accept: application/json, text/event-stream
+> X-Demo-User: demo-user
+> X-Demo-Tenant: demo
+> X-Demo-Scopes: reference.read
+> MCP-Protocol-Version: 2025-11-25
+> Content-Length: 54
+> 
+} [54 bytes data]
+* upload completely sent off: 54 bytes
+< HTTP/1.1 202 Accepted
+< Content-Length: 0
+< Date: Thu, 10 Dec 2026 05:08:45 GMT
+< Server: Kestrel
+< Cache-Control: no-cache,no-store
+< Content-Encoding: identity
+< X-Accel-Buffering: no
+< 
+* Connection #0 to host 127.0.0.1 left intact
+curl exit status: 0
+
+=== tools/list ===
+$ curl --noproxy '*' --max-time 10 --silent --show-error --verbose -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H 'X-Demo-User: demo-user' -H 'X-Demo-Tenant: demo' -H 'X-Demo-Scopes: reference.read' -H 'MCP-Protocol-Version: 2025-11-25' --data-binary '{"jsonrpc":"2.0","method":"tools/list","id":3}' http://127.0.0.1:41517/mcp
+*   Trying 127.0.0.1:41517...
+* Connected to 127.0.0.1 (127.0.0.1) port 41517
+* using HTTP/1.x
+> POST /mcp HTTP/1.1
+> Host: 127.0.0.1:41517
+> User-Agent: curl/8.14.1
+> Content-Type: application/json
+> Accept: application/json, text/event-stream
+> X-Demo-User: demo-user
+> X-Demo-Tenant: demo
+> X-Demo-Scopes: reference.read
+> MCP-Protocol-Version: 2025-11-25
+> Content-Length: 46
+> 
+} [46 bytes data]
+* upload completely sent off: 46 bytes
+< HTTP/1.1 200 OK
+< Content-Type: text/event-stream
+< Date: Thu, 10 Dec 2026 05:08:45 GMT
+< Server: Kestrel
+< Cache-Control: no-cache,no-store
+< Content-Encoding: identity
+< Transfer-Encoding: chunked
+< X-Accel-Buffering: no
+< 
+{ [928 bytes data]
+* Connection #0 to host 127.0.0.1 left intact
+event: message
+data: {"result":{"tools":[{"name":"reference_list_projects","description":"Lists synthetic projects visible to the authenticated tenant.","inputSchema":{"type":"object","properties":{}},"annotations":{"readOnlyHint":true}},{"name":"reference_search_mentions","description":"Searches synthetic project mentions and returns stable deep links.","inputSchema":{"type":"object","properties":{"query":{"description":"Case-insensitive project name fragment.","type":["string","null"]}},"required":["query"]},"annotations":{"readOnlyHint":true}},{"name":"reference_complete_task","description":"Completes one synthetic task after the caller has explicit reference.write scope.","inputSchema":{"type":"object","properties":{"taskId":{"description":"Stable synthetic task identifier.","type":"string"}},"required":["taskId"]},"annotations":{"destructiveHint":false,"idempotentHint":true}}]},"id":3,"jsonrpc":"2.0"}
+
+curl exit status: 0
+
+=== resources/list ===
+$ curl --noproxy '*' --max-time 10 --silent --show-error --verbose -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H 'X-Demo-User: demo-user' -H 'X-Demo-Tenant: demo' -H 'X-Demo-Scopes: reference.read' -H 'MCP-Protocol-Version: 2025-11-25' --data-binary '{"jsonrpc":"2.0","method":"resources/list","id":4}' http://127.0.0.1:41517/mcp
+*   Trying 127.0.0.1:41517...
+* Connected to 127.0.0.1 (127.0.0.1) port 41517
+* using HTTP/1.x
+> POST /mcp HTTP/1.1
+> Host: 127.0.0.1:41517
+> User-Agent: curl/8.14.1
+> Content-Type: application/json
+> Accept: application/json, text/event-stream
+> X-Demo-User: demo-user
+> X-Demo-Tenant: demo
+> X-Demo-Scopes: reference.read
+> MCP-Protocol-Version: 2025-11-25
+> Content-Length: 50
+> 
+} [50 bytes data]
+* upload completely sent off: 50 bytes
+< HTTP/1.1 200 OK
+< Content-Type: text/event-stream
+< Date: Thu, 10 Dec 2026 05:08:45 GMT
+< Server: Kestrel
+< Cache-Control: no-cache,no-store
+< Content-Encoding: identity
+< Transfer-Encoding: chunked
+< X-Accel-Buffering: no
+< 
+{ [141 bytes data]
+* Connection #0 to host 127.0.0.1 left intact
+event: message
+data: {"error":{"code":-32601,"message":"Method \u0027resources/list\u0027 is not available."},"id":4,"jsonrpc":"2.0"}
+
+curl exit status: 0
+
+=== resources/read ===
+$ curl --noproxy '*' --max-time 10 --silent --show-error --verbose -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H 'X-Demo-User: demo-user' -H 'X-Demo-Tenant: demo' -H 'X-Demo-Scopes: reference.read' -H 'MCP-Protocol-Version: 2025-11-25' --data-binary '{"jsonrpc":"2.0","method":"resources/read","id":5,"params":{"uri":"ui://incursa-reference/index.html"}}' http://127.0.0.1:41517/mcp
+*   Trying 127.0.0.1:41517...
+* Connected to 127.0.0.1 (127.0.0.1) port 41517
+* using HTTP/1.x
+> POST /mcp HTTP/1.1
+> Host: 127.0.0.1:41517
+> User-Agent: curl/8.14.1
+> Content-Type: application/json
+> Accept: application/json, text/event-stream
+> X-Demo-User: demo-user
+> X-Demo-Tenant: demo
+> X-Demo-Scopes: reference.read
+> MCP-Protocol-Version: 2025-11-25
+> Content-Length: 103
+> 
+} [103 bytes data]
+* upload completely sent off: 103 bytes
+< HTTP/1.1 200 OK
+< Content-Type: text/event-stream
+< Date: Thu, 10 Dec 2026 05:08:45 GMT
+< Server: Kestrel
+< Cache-Control: no-cache,no-store
+< Content-Encoding: identity
+< Transfer-Encoding: chunked
+< X-Accel-Buffering: no
+< 
+{ [141 bytes data]
+* Connection #0 to host 127.0.0.1 left intact
+event: message
+data: {"error":{"code":-32601,"message":"Method \u0027resources/read\u0027 is not available."},"id":5,"jsonrpc":"2.0"}
+
+curl exit status: 0
+
+=== tools/call reference_list_projects ===
+$ curl --noproxy '*' --max-time 10 --silent --show-error --verbose -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H 'X-Demo-User: demo-user' -H 'X-Demo-Tenant: demo' -H 'X-Demo-Scopes: reference.read' -H 'MCP-Protocol-Version: 2025-11-25' --data-binary '{"jsonrpc":"2.0","method":"tools/call","id":6,"params":{"name":"reference_list_projects","arguments":{}}}' http://127.0.0.1:41517/mcp
+*   Trying 127.0.0.1:41517...
+* Connected to 127.0.0.1 (127.0.0.1) port 41517
+* using HTTP/1.x
+> POST /mcp HTTP/1.1
+> Host: 127.0.0.1:41517
+> User-Agent: curl/8.14.1
+> Content-Type: application/json
+> Accept: application/json, text/event-stream
+> X-Demo-User: demo-user
+> X-Demo-Tenant: demo
+> X-Demo-Scopes: reference.read
+> MCP-Protocol-Version: 2025-11-25
+> Content-Length: 105
+> 
+} [105 bytes data]
+* upload completely sent off: 105 bytes
+< HTTP/1.1 200 OK
+< Content-Type: text/event-stream
+< Date: Thu, 10 Dec 2026 05:08:45 GMT
+< Server: Kestrel
+< Cache-Control: no-cache,no-store
+< Content-Encoding: identity
+< Transfer-Encoding: chunked
+< X-Accel-Buffering: no
+< 
+{ [535 bytes data]
+* Connection #0 to host 127.0.0.1 left intact
+event: message
+data: {"result":{"content":[{"type":"text","text":"[{\u0022id\u0022:\u0022project_launch\u0022,\u0022tenantId\u0022:\u0022demo\u0022,\u0022customerId\u0022:\u0022customer_alpine\u0022,\u0022name\u0022:\u0022Spring launch\u0022,\u0022status\u0022:\u0022active\u0022},{\u0022id\u0022:\u0022project_refresh\u0022,\u0022tenantId\u0022:\u0022demo\u0022,\u0022customerId\u0022:\u0022customer_harbor\u0022,\u0022name\u0022:\u0022Store refresh\u0022,\u0022status\u0022:\u0022planning\u0022}]"}]},"id":6,"jsonrpc":"2.0"}
+
+curl exit status: 0
+
+=== tools/call reference_search_mentions ===
+$ curl --noproxy '*' --max-time 10 --silent --show-error --verbose -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H 'X-Demo-User: demo-user' -H 'X-Demo-Tenant: demo' -H 'X-Demo-Scopes: reference.read' -H 'MCP-Protocol-Version: 2025-11-25' --data-binary '{"jsonrpc":"2.0","method":"tools/call","id":7,"params":{"name":"reference_search_mentions","arguments":{"query":"launch"}}}' http://127.0.0.1:41517/mcp
+*   Trying 127.0.0.1:41517...
+* Connected to 127.0.0.1 (127.0.0.1) port 41517
+* using HTTP/1.x
+> POST /mcp HTTP/1.1
+> Host: 127.0.0.1:41517
+> User-Agent: curl/8.14.1
+> Content-Type: application/json
+> Accept: application/json, text/event-stream
+> X-Demo-User: demo-user
+> X-Demo-Tenant: demo
+> X-Demo-Scopes: reference.read
+> MCP-Protocol-Version: 2025-11-25
+> Content-Length: 123
+> 
+} [123 bytes data]
+* upload completely sent off: 123 bytes
+< HTTP/1.1 200 OK
+< Content-Type: text/event-stream
+< Date: Thu, 10 Dec 2026 05:08:45 GMT
+< Server: Kestrel
+< Cache-Control: no-cache,no-store
+< Content-Encoding: identity
+< Transfer-Encoding: chunked
+< X-Accel-Buffering: no
+< 
+{ [305 bytes data]
+* Connection #0 to host 127.0.0.1 left intact
+event: message
+data: {"result":{"content":[{"type":"text","text":"[{\u0022id\u0022:\u0022project_launch\u0022,\u0022type\u0022:\u0022project\u0022,\u0022label\u0022:\u0022Spring launch\u0022,\u0022deepLink\u0022:\u0022incursa-reference://project/project_launch\u0022}]"}]},"id":7,"jsonrpc":"2.0"}
+
+curl exit status: 0
+
