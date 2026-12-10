@@ -6,9 +6,9 @@ The `net8.0` and `net10.0` XML docs shipped with the installed packages were ins
 
 ```bash
 rg 'name="[MPT]:.*(IsMrtrSupported|InputRequiredException|InputRequiredResult|ForElicitation|ElicitResultJsonTypeInfo|RequestParams.InputResponses|RequestParams.RequestState|McpServer.ClientCapabilities|McpClientHandlers.ElicitationHandler|SendRequestAsync)' \
-  ~/.nuget/packages/modelcontextprotocol.core/2.4.1/lib/{net8.0,net10.0}/ModelContextProtocol.Core.xml
+  <nuget-packages>/modelcontextprotocol.core/2.4.1/lib/{net8.0,net10.0}/ModelContextProtocol.Core.xml
 rg 'name="[FTP]:.*(HttpServerSessionMode|HttpServerTransportOptions.SessionMode)' \
-  ~/.nuget/packages/modelcontextprotocol.aspnetcore/2.4.1/lib/{net8.0,net10.0}/ModelContextProtocol.AspNetCore.xml
+  <nuget-packages>/modelcontextprotocol.aspnetcore/2.4.1/lib/{net8.0,net10.0}/ModelContextProtocol.AspNetCore.xml
 ```
 
 | Area | Observed SDK support and limits |

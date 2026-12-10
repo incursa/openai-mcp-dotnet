@@ -6,6 +6,8 @@ The synthetic form tool is callable through the same catalog. Extended form supp
 
 Live ChatGPT installation, navigation, rendering, deep-link delivery, the composer picker, native form rendering and continuation, and event webhook interoperability are unverified.
 
+See the [live-host qualification checklist and evidence](live-host-qualification.md).
+
 | Capability | .NET server/shared | Reference MCP catalog | Browser/host |
 | --- | --- | --- | --- |
 | Global entrypoint | Tool registration | `tools/list` metadata and callable with `{}` | Global navigation |

@@ -1,11 +1,9 @@
 {
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
     "incursa-reference": {
       "type": "streamable-http",
-      "url": "https://localhost:7443/mcp",
-      "authentication": {
-        "type": "oauth2"
-      }
+      "url": "https://localhost:7443/mcp"
     }
   }
 }

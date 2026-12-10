@@ -96,18 +96,24 @@ CI retains packages, build/test reports, and pack evidence for 14 days. It runs 
 - **Dependency Review** was omitted because it requires the dependency graph and paid GitHub Code Security or GitHub Advanced Security for this private repository. [GitHub Dependency Review requirements](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependency-review)
 - **CodeQL code scanning** was omitted because it is disabled here and enabling it for this private repository would require GitHub Code Security and a repository settings change. [GitHub CodeQL private repository requirements](https://docs.github.com/en/code-security/reference/code-scanning/troubleshoot-analysis-errors/private-repository-enablement)
 
-## Owner decisions and remaining checks
+## Owner decisions
 
 - The owner selected `security-oss@incursa.com` for vulnerability reports and code of conduct enforcement. [Security policy](../../SECURITY.md) · [Code of conduct](../../CODE_OF_CONDUCT.md)
 - Internal work-tracking links were removed from tracked files on this branch and from PR descriptions. Machine-specific paths were removed from tracked files on this branch. The owner accepted publication of the company author email in Git history.
-- Old CI artifacts were deleted.
-- The owner approved and applied branch protection on `main`. It requires a pull request and the `build-test-pack` status check, with zero required approvals. It blocks force pushes and branch deletion. Administrators are exempt.
 
-GitHub private vulnerability reporting, secret scanning, and live ChatGPT and Secure MCP Tunnel qualification remain open.
+## Completed repository actions
+
+- Deleted all 43 existing GitHub Actions artifacts and verified that zero remained.
+- Applied branch protection on `main`. Merging requires a pull request with zero required approvals and a passing `build-test-pack` status check. Force pushes and branch deletion are blocked. Administrators are exempt (`enforce_admins=false`). All other repository settings, including secret scanning, stayed as configured.
+
+## Remaining steps
+
+- Complete GitHub private vulnerability reporting and secret scanning setup.
+- Complete live ChatGPT and Secure MCP Tunnel qualification.
 
 ## Remaining stacked change
 
-PR #3, live-host qualification, is open at `e8f7e478b3fd030396ecff19010ef61def11ddc8`. The GitHub file list and fetched branch diff agree that it changes only six documentation and evidence files and the two sample plugin manifests, `mcp.json` and `plugin.json`. Sanitize its documentation and evidence and review the manifest endpoints before landing it. Live ChatGPT and Secure MCP Tunnel qualification remain unverified.
+PR #6, release preparation, merged into the PR #1 branch at `0761558`. Draft PR #3, live-host qualification, is the remaining stacked branch. It adds offline qualification documentation and evidence and updates the two sample plugin manifests. The sample MCP server endpoint is loopback. [Live-host qualification](../live-host-qualification.md)
 
 ## Re-check after the remaining changes land
 

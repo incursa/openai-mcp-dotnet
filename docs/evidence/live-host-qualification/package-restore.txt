@@ -1,0 +1,84 @@
+2026-12-09T22:07:42-07:00
+11.0.101
+
+$ dotnet new console --framework net10.0 --name LhqRestore --no-restore
+The template "Console App" was created successfully.
+
+
+$ dotnet add LhqRestore/LhqRestore.csproj package Incursa.OpenAI.Mcp.Extensions --version 1.0.0 --no-restore
+info : X.509 certificate chain validation will use the fallback certificate bundle at '<dotnet-root>/sdk/11.0.101/trustedroots/codesignctl.pem'.
+info : X.509 certificate chain validation will use the fallback certificate bundle at '<dotnet-root>/sdk/11.0.101/trustedroots/timestampctl.pem'.
+info : Adding PackageReference for package 'Incursa.OpenAI.Mcp.Extensions' into project 'LhqRestore/LhqRestore.csproj'.
+warn : --no-restore|-n flag was used. No compatibility check will be done and the added package reference will be unconditional.
+info : PackageReference for package 'Incursa.OpenAI.Mcp.Extensions' version '1.0.0' added to file '<restore-dir>/LhqRestore/LhqRestore.csproj'.
+
+$ dotnet add LhqRestore/LhqRestore.csproj package Incursa.Mcp.Extensions.Events --version 1.0.0 --no-restore
+info : X.509 certificate chain validation will use the fallback certificate bundle at '<dotnet-root>/sdk/11.0.101/trustedroots/codesignctl.pem'.
+info : X.509 certificate chain validation will use the fallback certificate bundle at '<dotnet-root>/sdk/11.0.101/trustedroots/timestampctl.pem'.
+info : Adding PackageReference for package 'Incursa.Mcp.Extensions.Events' into project 'LhqRestore/LhqRestore.csproj'.
+warn : --no-restore|-n flag was used. No compatibility check will be done and the added package reference will be unconditional.
+info : PackageReference for package 'Incursa.Mcp.Extensions.Events' version '1.0.0' added to file '<restore-dir>/LhqRestore/LhqRestore.csproj'.
+
+$ dotnet add LhqRestore/LhqRestore.csproj package Incursa.Mcp.Extensions.Events.AspNetCore --version 1.0.0 --no-restore
+info : X.509 certificate chain validation will use the fallback certificate bundle at '<dotnet-root>/sdk/11.0.101/trustedroots/codesignctl.pem'.
+info : X.509 certificate chain validation will use the fallback certificate bundle at '<dotnet-root>/sdk/11.0.101/trustedroots/timestampctl.pem'.
+info : Adding PackageReference for package 'Incursa.Mcp.Extensions.Events.AspNetCore' into project 'LhqRestore/LhqRestore.csproj'.
+warn : --no-restore|-n flag was used. No compatibility check will be done and the added package reference will be unconditional.
+info : PackageReference for package 'Incursa.Mcp.Extensions.Events.AspNetCore' version '1.0.0' added to file '<restore-dir>/LhqRestore/LhqRestore.csproj'.
+
+Dependency feed: cached third-party packages only. Starting with a new global-packages directory.
+
+$ dotnet restore LhqRestore/LhqRestore.csproj --source <scratch>/lhq-ci/pkgs --source <restore-dir>/dependencies --packages <restore-dir>/packages --no-http-cache
+  Determining projects to restore...
+  Restored <restore-dir>/LhqRestore/LhqRestore.csproj (in 189 ms).
+Exit status: 0
+
+GitHub Actions run 47368215907, nuget-packages artifact 15859195502
+ZIP SHA-256 (matches GitHub Actions): c8bf995c94220f600b7c6ef594902d497102cc28d0988909a74a084d9b33edd8
+
+Incursa.Mcp.Extensions.Events/1.0.0 (Incursa.Mcp.Extensions.Events.1.0.0.nupkg)
+  SHA-256: 701de529954f81d026d6ab515495ddfbddd7cd042444ee5904609c0b995ee6fd
+  Nuspec repository commit: dd8cba8b30cbb7f1c57361c7a82381d6e0c0bc59
+  Restore source: <scratch>/lhq-ci/pkgs
+  Entries:
+    _rels/.rels
+    Incursa.Mcp.Extensions.Events.nuspec
+    README.md
+    lib/net10.0/Incursa.Mcp.Extensions.Events.dll
+    lib/net10.0/Incursa.Mcp.Extensions.Events.xml
+    lib/net8.0/Incursa.Mcp.Extensions.Events.dll
+    lib/net8.0/Incursa.Mcp.Extensions.Events.xml
+    [Content_Types].xml
+    package/services/metadata/core-properties/nuget.psmdcp
+
+Incursa.Mcp.Extensions.Events.AspNetCore/1.0.0 (Incursa.Mcp.Extensions.Events.AspNetCore.1.0.0.nupkg)
+  SHA-256: 5c97da86011fcb18e990f6912b0c4d30e3fba2aa3fb30e69cebf82eff0d44441
+  Nuspec repository commit: dd8cba8b30cbb7f1c57361c7a82381d6e0c0bc59
+  Restore source: <scratch>/lhq-ci/pkgs
+  Entries:
+    _rels/.rels
+    Incursa.Mcp.Extensions.Events.AspNetCore.nuspec
+    README.md
+    lib/net10.0/Incursa.Mcp.Extensions.Events.AspNetCore.dll
+    lib/net10.0/Incursa.Mcp.Extensions.Events.AspNetCore.xml
+    lib/net8.0/Incursa.Mcp.Extensions.Events.AspNetCore.dll
+    lib/net8.0/Incursa.Mcp.Extensions.Events.AspNetCore.xml
+    [Content_Types].xml
+    package/services/metadata/core-properties/nuget.psmdcp
+
+Incursa.OpenAI.Mcp.Extensions/1.0.0 (Incursa.OpenAI.Mcp.Extensions.1.0.0.nupkg)
+  SHA-256: 02944562cc260d20d45ffb73aba594db3c3e6f5180f2ab35beb1fe36bdc5dbb1
+  Nuspec repository commit: dd8cba8b30cbb7f1c57361c7a82381d6e0c0bc59
+  Restore source: <scratch>/lhq-ci/pkgs
+  Entries:
+    _rels/.rels
+    Incursa.OpenAI.Mcp.Extensions.nuspec
+    README.md
+    lib/net10.0/Incursa.OpenAI.Mcp.Extensions.dll
+    lib/net10.0/Incursa.OpenAI.Mcp.Extensions.xml
+    lib/net8.0/Incursa.OpenAI.Mcp.Extensions.dll
+    lib/net8.0/Incursa.OpenAI.Mcp.Extensions.xml
+    [Content_Types].xml
+    package/services/metadata/core-properties/nuget.psmdcp
+
+All three restored archives match the CI ZIP entries byte for byte. ZIP and nupkg inventories contain no plugin manifests or reference app.

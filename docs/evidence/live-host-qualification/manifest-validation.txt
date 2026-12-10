@@ -1,0 +1,69 @@
+2026-12-09T22:07:42-07:00
+check-jsonschema, version 0.40.0
+
+Schema hashes (published files, pinned upstream copies, and supplied copies matched byte for byte)
+0a4aad95ce337878ad38802ebf0daa3fde76abe3f65400c86bcbb1ec0b3ab883  plugin.schema.json
+6539175bfcdf43085855183e86da40ea94b166547a72b47ae9a0a390516d3acb  mcp.schema.json
+
+Before changes (HEAD ad3b2c2d1ee724795d4eb6e2d6d1d780683a43d1)
+
+$ uvx --from check-jsonschema check-jsonschema --verbose --schemafile <schema-dir>/plugin.schema.json samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/plugin.json
+Schema validation errors were encountered.
+  samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/plugin.json::$: '$schema' is a required property
+  samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/plugin.json::$: Additional properties are not allowed ('displayName', 'mcpServers', 'schemaVersion', 'skills' were unexpected)
+Exit status: 1
+
+$ uvx --from check-jsonschema check-jsonschema --verbose --schemafile <schema-dir>/mcp.schema.json samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/mcp.json
+Schema validation errors were encountered.
+  samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/mcp.json::$.mcpServers['incursa-reference']: {'type': 'streamable-http', 'url': 'https://localhost:7443/mcp', 'authentication': {'type': 'oauth2'}} is not valid under any of the given schemas
+  Underlying errors caused this.
+
+  Best Match:
+    $.mcpServers['incursa-reference']: 'command' is a required property
+  Best Deep Match:
+    $.mcpServers['incursa-reference'].type: 'stdio' was expected
+  All Errors:
+    $.mcpServers['incursa-reference'].type: 'stdio' was expected
+    $.mcpServers['incursa-reference']: 'command' is a required property
+    $.mcpServers['incursa-reference']: Additional properties are not allowed ('authentication', 'url' were unexpected)
+    $.mcpServers['incursa-reference']: Additional properties are not allowed ('authentication' was unexpected)
+    $.mcpServers['incursa-reference'].type: 'sse' was expected
+    $.mcpServers['incursa-reference']: Additional properties are not allowed ('authentication' was unexpected)
+  samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/mcp.json::$: '$schema' is a required property
+Exit status: 1
+
+After changes (working tree)
+2026-12-09T22:08:07-07:00
+
+$ uvx --from check-jsonschema check-jsonschema --verbose --schemafile <schema-dir>/plugin.schema.json samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/plugin.json
+ok -- validation done
+Exit status: 0
+
+$ uvx --from check-jsonschema check-jsonschema --verbose --schemafile <schema-dir>/mcp.schema.json samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/mcp.json
+ok -- validation done
+Exit status: 0
+
+Fixed locations (verified files at the plugin root and under skills/)
+samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/plugin.json
+samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/mcp.json
+samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/skills/reference-projects/SKILL.md
+samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/skills/onboarding/SKILL.md
+
+OpenAI server-level extension placement probe (scratch copy, OAuth type only)
+$ uvx --from check-jsonschema check-jsonschema --verbose --schemafile <schema-dir>/mcp.schema.json <schema-dir>/mcp-openai-auth-probe.json
+Schema validation errors were encountered.
+  <schema-dir>/mcp-openai-auth-probe.json::$.mcpServers['incursa-reference']: {'type': 'streamable-http', 'url': 'https://localhost:7443/mcp', 'extensions': {'com.openai': {'auth': {'type': 'oauth'}}}} is not valid under any of the given schemas
+  Underlying errors caused this.
+
+  Best Match:
+    $.mcpServers['incursa-reference']: 'command' is a required property
+  Best Deep Match:
+    $.mcpServers['incursa-reference'].type: 'stdio' was expected
+  All Errors:
+    $.mcpServers['incursa-reference'].type: 'stdio' was expected
+    $.mcpServers['incursa-reference']: 'command' is a required property
+    $.mcpServers['incursa-reference']: Additional properties are not allowed ('extensions', 'url' were unexpected)
+    $.mcpServers['incursa-reference']: Additional properties are not allowed ('extensions' was unexpected)
+    $.mcpServers['incursa-reference'].type: 'sse' was expected
+    $.mcpServers['incursa-reference']: Additional properties are not allowed ('extensions' was unexpected)
+Exit status: 1
