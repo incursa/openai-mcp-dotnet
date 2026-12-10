@@ -17,7 +17,7 @@ The owner selected Apache License 2.0 and **Incursa** as the copyright holder. T
 
 ## Build, tests, and packages
 
-Verified from a fresh clone at `78561a1f205057247c68b5092dd61e6741bd69aa`, on Linux with .NET SDK **11.0.101**, from the `global.json` SDK family. The clone used a fresh global packages directory. Its effective package source was nuget.org, and repository source mapping assigns all package IDs to nuget.org. Restore required no private feed or credentials.
+Verified from a fresh clone at `78561a1f205057247c68b5092dd61e6741bd69aa`, on Linux with .NET SDK **11.0.101**, from the `global.json` SDK family. Repository source mapping assigns all package IDs to nuget.org. The machine also listed a user-level local feed, but all 79 archives in the fresh global packages directory recorded nuget.org as their source. Restore required no private feed or credentials.
 
 ```sh
 export PATH="$HOME/.dotnet:$PATH" DOTNET_ROOT="$HOME/.dotnet"
