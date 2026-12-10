@@ -50,7 +50,19 @@ public sealed record EventSubscription(
     string? PreviousProtectedSecret = null,
     DateTimeOffset? PreviousSecretExpiresAt = null,
     string? Cursor = null,
-    bool Suspended = false);
+    bool Suspended = false)
+{
+    /// <summary>Identifies the lifetime of a verified webhook subscription across refreshes.</summary>
+    public Guid? WebhookActivationId { get; init; }
+}
+
+/// <summary>Describes a webhook event and validates its application-defined subscription arguments.</summary>
+public sealed record WebhookEventDefinition(
+    string Name,
+    string Description,
+    JsonElement InputSchema,
+    JsonElement PayloadSchema,
+    Func<JsonElement, bool> ValidateArguments);
 
 /// <summary>An event instance delivered to a subscriber.</summary>
 public sealed record EventEnvelope(
