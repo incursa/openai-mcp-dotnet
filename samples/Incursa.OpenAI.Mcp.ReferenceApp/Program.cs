@@ -35,7 +35,8 @@ builder.Services.AddMcpServer(options =>
             "Never treat these demonstration records as ERP or customer data.";
     })
     .WithHttpTransport(options => options.Stateless = true)
-    .WithToolsFromAssembly();
+    .WithTools<ReferenceMcpTools>()
+    .WithReferenceApp();
 
 WebApplication app = builder.Build();
 
@@ -51,8 +52,6 @@ app.MapGet("/health", () => Results.Json(new
     transport = "streamable-http",
     data = "synthetic",
 }));
-
-app.MapGet("/extension-metadata", () => Results.Json(ReferenceExtensionMetadata.Create()));
 
 app.MapGet("/api/snapshot", async (ReferenceStore store, HttpContext context) =>
 {

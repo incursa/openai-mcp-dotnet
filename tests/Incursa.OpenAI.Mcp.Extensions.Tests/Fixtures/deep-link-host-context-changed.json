@@ -1,0 +1,7 @@
+{
+  "jsonrpc": "2.0",
+  "method": "ui/notifications/host-context-changed",
+  "params": {
+    "openai/deepLink": { "url": "/parts/hex-bolt" }
+  }
+}

@@ -10,7 +10,7 @@ The libraries extend the official [Model Context Protocol C# SDK](https://github
 - `Incursa.Mcp.Extensions.Events` — vendor-neutral event definitions, subscription contracts, profiles, identities, cursors, and storage abstractions.
 - `Incursa.Mcp.Extensions.Events.AspNetCore` — ASP.NET Core registration, secure webhook subscription and delivery, authorization, retry policy, and observability.
 
-The sample under `samples/Incursa.OpenAI.Mcp.ReferenceApp` demonstrates incremental adoption with synthetic business records. It is not an ERP implementation.
+The reference app exposes a callable global and thread entrypoint, its UI resource, and read-only composer mentions through the authenticated `/mcp` catalog. Live ChatGPT behavior is unverified. [Reference app](samples/Incursa.OpenAI.Mcp.ReferenceApp/README.md) · [Capability matrix](docs/capability-matrix.md) · [Local discovery evidence](docs/evidence/discovery.md)
 
 ## Build and test
 

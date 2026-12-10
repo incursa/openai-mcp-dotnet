@@ -27,6 +27,20 @@ public sealed class ConformanceTests
         AssertFixture("settings-capability.json", actual);
     }
 
+    [Theory]
+    [InlineData("deep-link-initialize.json", "/parts?tag=bolt&sort=asc")]
+    [InlineData("deep-link-host-context-changed.json", "/parts/hex-bolt")]
+    public void DeepLinkStateMatchesUpstreamHostMessages(string fixture, string url)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", fixture);
+        var message = JsonNode.Parse(File.ReadAllText(path))!;
+        var hostContext = message["result"]?["hostContext"] ?? message["params"]!;
+        var state = hostContext[OpenAiMcpConstants.DeepLinkContext];
+
+        state.Deserialize<OpenAiDeepLinkState>()!.Url.ShouldBe(url);
+        JsonNode.DeepEquals(state, JsonSerializer.SerializeToNode(new OpenAiDeepLinkState(url))).ShouldBeTrue();
+    }
+
     [Fact]
     public void ModernElicitationMatchesUpstreamFixture()
     {
