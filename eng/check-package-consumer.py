@@ -34,6 +34,13 @@ def inspect_packages(package_dir, evidence_dir, expected_commit):
         with zipfile.ZipFile(nupkg) as archive:
             nuspec, = (name for name in archive.namelist() if name.endswith(".nuspec"))
             metadata = ET.fromstring(archive.read(nuspec)).find("{*}metadata")
+            license_metadata = metadata.find("{*}license")
+            if (license_metadata is None or license_metadata.get("type") != "expression"
+                    or license_metadata.text != "Apache-2.0"):
+                raise ValueError(f"{nupkg.name} must declare the Apache-2.0 license expression.")
+            readme = metadata.findtext("{*}readme")
+            if readme != "README.md" or not {"LICENSE", "NOTICE.md", readme}.issubset(archive.namelist()):
+                raise ValueError(f"{nupkg.name} must include LICENSE, NOTICE.md, and the declared README.md.")
         package_id = metadata.findtext("{*}id")
         if package_id not in PACKAGE_IDS or package_id in packages:
             raise ValueError(f"Unexpected or duplicate package ID: {package_id}")
@@ -43,6 +50,7 @@ def inspect_packages(package_dir, evidence_dir, expected_commit):
         repository = metadata.find("{*}repository")
         packages[package_id] = {
             "version": version,
+            "licenseExpression": license_metadata.text,
             "repository": repository.attrib if repository is not None else {},
             "packageDependencies": {
                 group.attrib["targetFramework"]: [dependency.attrib for dependency in group]

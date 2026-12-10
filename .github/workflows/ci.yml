@@ -19,7 +19,7 @@ jobs:
   build-test-pack:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -27,7 +27,7 @@ jobs:
         env:
           DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 eng/check-nuget-credentials.py --base "$DIFF_BASE"
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           global-json-file: global.json
           dotnet-version: |
@@ -51,20 +51,23 @@ jobs:
         run: >-
           python3 eng/check-package-consumer.py --packages nupkgs
           --evidence artifacts/pack-evidence --expected-commit "$GITHUB_SHA"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: nuget-packages${{ env.ARTIFACT_SUFFIX }}
           path: nupkgs/*.nupkg
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') }}
         with:
           name: build-test${{ env.ARTIFACT_SUFFIX }}
           path: artifacts/build-test/
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
         with:
           name: pack-evidence${{ env.ARTIFACT_SUFFIX }}
           path: artifacts/pack-evidence/
           if-no-files-found: error
+          retention-days: 14
