@@ -36,7 +36,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement at **[enforcement contact address to be chosen by the repository owner]**. All complaints will be reviewed and investigated promptly and fairly. Use [GitHub private vulnerability reporting](SECURITY.md) for software vulnerabilities and keep conduct reports out of public issues and pull requests.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement at [security-oss@incursa.com](mailto:security-oss@incursa.com). All complaints will be reviewed and investigated promptly and fairly. Follow the [security policy](SECURITY.md) for software vulnerabilities and keep conduct reports out of public issues and pull requests.
 
 All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 

@@ -1,6 +1,6 @@
 # Publication readiness
 
-The owner selected Apache License 2.0 and **Incursa** as the copyright holder. The repository and all three library packages carry that decision. Publication remains pending owner approval, review of public history and collaboration metadata, and verification of the integrated release candidate.
+The owner selected Apache License 2.0 (`Apache-2.0`) and **Incursa** as the copyright holder. The repository and all three library packages carry that decision. Publication remains pending owner approval and verification of the integrated release candidate.
 
 ## Reviewed commits and evidence
 
@@ -21,7 +21,6 @@ The owner selected Apache License 2.0 and **Incursa** as the copyright holder. T
 - PR #2 verifies both legacy `initialize` and modern `server/discover` over Streamable HTTP, along with the reference app's tool and resource catalog, UI resource, and mention search. PR #4 adds isolated consumer builds, package diagnostics and checksums, and prerelease consumption instructions. [Discovery evidence](../evidence/discovery.md) · [Package consumption](../private-installation.md)
 - Redacted Gitleaks 8.30.1 scans over all local refs, the commits added since `fc3c1468943a196d8bdf125724e89a85a7899841`, and the release worktree each returned zero findings. The repository credential check also passed. A manual review of the changed files found synthetic test endpoints and demo data, with no credentials, private deployment hosts, internal work-tracking IDs or infrastructure names, customer records, personal email addresses, or machine-specific paths in the integrated changes.
 - PRs #5 and #7 add local protocol transcripts and synthetic integration test payloads. The five upstream-derived fixture files are unchanged and remain covered by [NOTICE.md](../../NOTICE.md). The integration evidence covers both supported form flows and webhook subscription, verification, and delivery. [Elicitation evidence](../evidence/elicitation.md) · [Webhook evidence](../evidence/events-webhooks.md) · [Pinned conformance references](../upstream-references.md)
-- PR #3 has committed internal task references and operator and checkout details in `docs/live-host-qualification.md`. Its evidence files contain machine-specific paths and loopback addresses. Remove internal references before landing and retain only release-relevant evidence. If the reviewed PR #3 commit or its review metadata will be publicly accessible, the owner must explicitly accept that exposure or select a publication path that keeps it private.
 
 ## Build, tests, and packages
 
@@ -97,14 +96,14 @@ CI retains packages, build/test reports, and pack evidence for 14 days. It runs 
 - **Dependency Review** was omitted because it requires the dependency graph and paid GitHub Code Security or GitHub Advanced Security for this private repository. [GitHub Dependency Review requirements](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependency-review)
 - **CodeQL code scanning** was omitted because it is disabled here and enabling it for this private repository would require GitHub Code Security and a repository settings change. [GitHub CodeQL private repository requirements](https://docs.github.com/en/code-security/reference/code-scanning/troubleshoot-analysis-errors/private-repository-enablement)
 
-## Publication blockers and owner decisions
+## Owner decisions and remaining checks
 
-- **License and copyright** — Decided by the owner. Apache-2.0 with copyright held by Incursa.
-- **Security and conduct contacts** — Choose the security and code-of-conduct contact address or addresses and assign maintainers to receive reports. Enable and verify GitHub private vulnerability reporting before public publication. If GitHub requires public visibility first, enable and verify reporting as part of the owner-controlled visibility change before announcing or publishing packages. The supplied settings audit reports it disabled, and the read-only API recheck could not confirm availability. [GitHub private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository)
-- **Public history and PR metadata** — Decide whether the corporate author email already in history may become public. Remove internal task links from the PR #1 body and review PRs #2 and #3, including comments and links. Both additional PR bodies contain internal links. Review the committed PR #3 material described above. PR body edits affect hosting metadata independently of Git history.
-- **CI artifacts** — The supplied audit recorded three `nuget-packages` artifacts. The subsequent read-only check found ten unexpired artifacts, comprising six package artifacts, two build/test artifacts, and two pack-evidence artifacts. Recheck inventory and decide which artifacts to retain or remove after examining their contents and reviewing run logs for public exposure.
-- **Repository settings** — The prior read-only check found private visibility, no protection or rulesets for `main`, and secret scanning and push protection disabled. Decide on required reviews and checks, enable scanning and push protection, and review the wiki, Actions logs, and other collaboration surfaces before making them public.
-- **Actions and release authorization** — Approve a restricted Actions policy. Approve the release version, publisher ownership and visibility separately. [GitHub Actions guidance](https://docs.github.com/en/actions/reference/security/secure-use)
+- The owner selected `security-oss@incursa.com` for vulnerability reports and code of conduct enforcement. [Security policy](../../SECURITY.md) · [Code of conduct](../../CODE_OF_CONDUCT.md)
+- Internal work-tracking links were removed from tracked files on this branch and from PR descriptions. Machine-specific paths were removed from tracked files on this branch. The owner accepted publication of the company author email in Git history.
+- Old CI artifacts were deleted.
+- The owner approved and applied branch protection on `main`. It requires a pull request and the `build-test-pack` status check, with zero required approvals. It blocks force pushes and branch deletion. Administrators are exempt.
+
+GitHub private vulnerability reporting, secret scanning, and live ChatGPT and Secure MCP Tunnel qualification remain open.
 
 ## Remaining stacked change
 
