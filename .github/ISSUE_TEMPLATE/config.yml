@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability privately
+    url: https://github.com/incursa/openai-mcp-dotnet/security/advisories/new
+    about: Use GitHub private vulnerability reporting for security issues.
