@@ -40,6 +40,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<StandardWebhookSigner>();
         services.TryAddSingleton<CallbackChallengeVerifier>();
         services.TryAddSingleton<IEventWebhookDeliveryClient, EventWebhookDeliveryClient>();
+        services.TryAddSingleton<EventWebhookPublisher>();
         services.TryAddSingleton(provider => new EventSubscriptionService(
             provider.GetRequiredService<IEventSubscriptionStore>(),
             provider.GetRequiredService<IEventAuthorizationService>(),

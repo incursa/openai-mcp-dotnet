@@ -17,6 +17,7 @@ using Incursa.Mcp.Extensions.Events.AspNetCore;
 using Incursa.OpenAI.Mcp.ReferenceApp;
 using Incursa.OpenAI.Mcp.ReferenceApp.Authentication;
 using Microsoft.AspNetCore.Authentication;
+using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.Protocol;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -24,11 +25,6 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<ReferenceStore>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IEventAuthorizationService, DemoEventAuthorizationService>();
-builder.Services.AddMcpEventWebhooks(options =>
-{
-    options.MaximumSubscriptionTtl = TimeSpan.FromDays(7);
-    options.MaximumPayloadBytes = 64 * 1024;
-});
 builder.Services.AddAuthentication(DemoAuthenticationDefaults.Scheme)
     .AddScheme<AuthenticationSchemeOptions, DemoAuthenticationHandler>(DemoAuthenticationDefaults.Scheme, _ => { });
 builder.Services.AddAuthorization(options =>
@@ -48,7 +44,14 @@ builder.Services.AddMcpServer(options =>
             "Synthetic reference application. Read operations require reference.read; controlled mutations require reference.write. " +
             "Never treat these demonstration records as ERP or customer data.";
     })
-    .WithHttpTransport(options => options.Stateless = true)
+    .WithHttpTransport(options => options.SessionMode = builder.Configuration.GetValue<bool>("Mcp:EnableLegacyElicitation")
+        ? HttpServerSessionMode.StatefulForInitializeClients
+        : HttpServerSessionMode.Stateless)
+    .WithMcpEventWebhooks([ReferenceEvent.Definition], ReferenceEvent.GetPrincipalId, options =>
+    {
+        options.MaximumSubscriptionTtl = TimeSpan.FromDays(7);
+        options.MaximumPayloadBytes = 64 * 1024;
+    })
     .WithTools<ReferenceMcpTools>()
     .WithReferenceApp();
 
@@ -98,12 +101,7 @@ app.MapGet("/api/mentions", async (string? q, ReferenceStore store, HttpContext 
     return Results.Json(await store.SearchAsync(q, context.User, context.RequestAborted));
 });
 
-app.MapGet("/events/demo", async (HttpContext context) =>
-{
-    context.Response.Headers.ContentType = "text/event-stream";
-    await context.Response.WriteAsync("event: project.updated\n", context.RequestAborted);
-    await context.Response.WriteAsync("data: {\"eventId\":\"evt_demo_1\",\"synthetic\":true}\n\n", context.RequestAborted);
-});
+app.MapPost("/api/events/demo", ReferenceEvent.PublishAsync).RequireAuthorization(ReferencePolicies.Write);
 
 app.MapMcp("/mcp").RequireAuthorization(ReferencePolicies.Read);
 app.Run();

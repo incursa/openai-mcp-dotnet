@@ -14,13 +14,13 @@ Live ChatGPT installation, global and thread navigation, inline and fullscreen r
 ## Legacy `initialize`
 
 ```json
-{"result":{"protocolVersion":"2025-11-25","capabilities":{"logging":{},"resources":{},"tools":{},"extensions":{"openai/mentions":{"searchTool":"reference_search_mentions"}}},"serverInfo":{"name":"incursa-openai-mcp-reference","version":"0.1.0"},"instructions":"Synthetic reference application. Read operations require reference.read; controlled mutations require reference.write. Never treat these demonstration records as ERP or customer data."},"id":1,"jsonrpc":"2.0"}
+{"result":{"protocolVersion":"2025-11-25","capabilities":{"logging":{},"resources":{},"tools":{},"extensions":{"io.modelcontextprotocol/events":{},"openai/mentions":{"searchTool":"reference_search_mentions"}}},"serverInfo":{"name":"incursa-openai-mcp-reference","version":"0.1.0"},"instructions":"Synthetic reference application. Read operations require reference.read; controlled mutations require reference.write. Never treat these demonstration records as ERP or customer data."},"id":1,"jsonrpc":"2.0"}
 ```
 
 ## Modern `server/discover`
 
 ```json
-{"result":{"supportedVersions":["2026-07-28"],"capabilities":{"resources":{},"tools":{},"extensions":{"openai/mentions":{"searchTool":"reference_search_mentions"}}},"instructions":"Synthetic reference application. Read operations require reference.read; controlled mutations require reference.write. Never treat these demonstration records as ERP or customer data.","ttlMs":0,"cacheScope":"private","resultType":"complete","_meta":{"io.modelcontextprotocol/serverInfo":{"name":"incursa-openai-mcp-reference","version":"0.1.0"}}},"id":1,"jsonrpc":"2.0"}
+{"result":{"supportedVersions":["2026-07-28"],"capabilities":{"resources":{},"tools":{},"extensions":{"io.modelcontextprotocol/events":{},"openai/mentions":{"searchTool":"reference_search_mentions"}}},"instructions":"Synthetic reference application. Read operations require reference.read; controlled mutations require reference.write. Never treat these demonstration records as ERP or customer data.","ttlMs":0,"cacheScope":"private","resultType":"complete","_meta":{"io.modelcontextprotocol/serverInfo":{"name":"incursa-openai-mcp-reference","version":"0.1.0"}}},"id":1,"jsonrpc":"2.0"}
 ```
 
 ## `tools/list`

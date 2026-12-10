@@ -14,6 +14,16 @@ Use these methods on the SDK's `IMcpServerBuilder` before starting the server.
 
 Use `OpenAiDeepLinks` to construct desktop and mobile links targeting a registered global tool. The host delivers `OpenAiDeepLinkState` in MCP Apps host context. The official JavaScript bridges handle browser-host communication.
 
+## Extended form execution
+
+Call `OpenAiElicitationExecution.RequestFormAsync` from an SDK tool with its current `RequestContext<CallToolRequestParams>`, a prompt key, a message, and the extended schema. The adapter returns an SDK `ElicitResult` for a submitted, declined, or cancelled form, and returns `null` when the form is unavailable. Provide a tool-specific fallback in that case, such as direct arguments. Inspect `Action` and validate accepted `Content` on the server before using it.
+
+- On MCP `2026-07-28` and later, the request must declare both `elicitation.form` and `extensions["openai/elicitation"].form`. The adapter raises the SDK's `InputRequiredException` for the first call and reads the keyed `InputResponses` on continuation. Let the exception reach the SDK. Use a distinct prompt key for each validation retry. Validate any echoed `RequestState` as application input.
+- On older MCP revisions, set `allowLegacyServerRequests` when the connected transport can issue server-to-client requests. A client that declares `extensions["openai/elicitation"].form` during `initialize` receives `openai/elicitation/create` on that session. Legacy form calls over stateless Streamable HTTP use the fallback.
+- The extended form capability is a client declaration in the pinned contract. The execution adapter requires no server capability registration.
+
+The reference app uses `HttpServerSessionMode.StatefulForInitializeClients` when legacy support is enabled. Modern requests remain stateless in this mode. [Reference form tool](../../samples/Incursa.OpenAI.Mcp.ReferenceApp/ReferenceFormTool.cs) · [SDK surface and local evidence](../../docs/evidence/elicitation.md)
+
 Browser-host operations remain in the official `@modelcontextprotocol/ext-apps` and `@openai/mcp-extensions` JavaScript packages. Configure and advertise only the capabilities your server actually implements.
 
 Live ChatGPT behavior is unverified. [Reference registration](../../samples/Incursa.OpenAI.Mcp.ReferenceApp/ReferenceMcpRegistration.cs) · [Local discovery evidence](../../docs/evidence/discovery.md)

@@ -42,6 +42,10 @@ public interface IEventAuthorizationService
     /// <summary>Determines whether a principal may create the requested subscription.</summary>
     ValueTask<bool> CanSubscribeAsync(string principalId, string eventName, Uri callbackUrl, CancellationToken cancellationToken = default);
 
+    /// <summary>Determines whether a principal may subscribe with the supplied arguments.</summary>
+    ValueTask<bool> CanSubscribeAsync(CreateEventSubscriptionRequest request, CancellationToken cancellationToken = default) =>
+        CanSubscribeAsync(request.PrincipalId, request.EventName, request.CallbackUrl, cancellationToken);
+
     /// <summary>Rechecks access immediately before delivery.</summary>
     ValueTask<bool> CanDeliverAsync(EventSubscription subscription, CancellationToken cancellationToken = default);
 }

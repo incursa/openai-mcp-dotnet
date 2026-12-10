@@ -130,34 +130,19 @@ public static class OpenAiClientCapabilityReader
     /// <summary>Returns true only when both core form elicitation and OpenAI form extensions are present.</summary>
     public static bool SupportsModernFormElicitation(JsonObject? clientCapabilities)
     {
-        if (clientCapabilities is null)
-        {
-            return false;
-        }
-
-        return HasObject(clientCapabilities, "elicitation", "form")
-            && HasObject(clientCapabilities, "extensions", OpenAiMcpConstants.ElicitationCapability, "form");
+        return clientCapabilities?["elicitation"] is JsonObject elicitation
+            && elicitation["form"] is JsonObject
+            && clientCapabilities["extensions"] is JsonObject extensions
+            && HasExtendedForm(extensions[OpenAiMcpConstants.ElicitationCapability]);
     }
+
+    internal static bool HasExtendedForm(JsonNode? extension) =>
+        extension is JsonObject settings && settings["form"] is JsonObject;
 
     public static bool SupportsExtension(JsonObject? clientCapabilities, string extensionName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(extensionName);
         return clientCapabilities?["extensions"] is JsonObject extensions
             && extensions[extensionName] is JsonObject;
-    }
-
-    private static bool HasObject(JsonObject root, params string[] path)
-    {
-        JsonNode? node = root;
-        foreach (var segment in path)
-        {
-            node = (node as JsonObject)?[segment];
-            if (node is null)
-            {
-                return false;
-            }
-        }
-
-        return node is JsonObject;
     }
 }
