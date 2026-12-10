@@ -4,6 +4,14 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_call:
+    inputs:
+      package_version:
+        required: true
+        type: string
+    outputs:
+      artifact_suffix:
+        value: ${{ jobs.build-test-pack.outputs.artifact_suffix }}
 
 permissions:
   contents: read
@@ -18,6 +26,10 @@ env:
 jobs:
   build-test-pack:
     runs-on: ubuntu-latest
+    env:
+      REQUESTED_PACKAGE_VERSION: ${{ inputs.package_version }}
+    outputs:
+      artifact_suffix: ${{ steps.pack.outputs.artifact_suffix }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -26,7 +38,7 @@ jobs:
       - name: Check for NuGet credentials
         env:
           DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: python3 eng/check-nuget-credentials.py --base "$DIFF_BASE"
+        run: python3 eng/check-nuget-credentials.py --base "${DIFF_BASE:-HEAD^}"
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           global-json-file: global.json
@@ -38,15 +50,25 @@ jobs:
         id: build
         run: |
           mkdir -p artifacts/build-test
+          version_args=()
+          if [[ -n "$REQUESTED_PACKAGE_VERSION" ]]; then
+            version_args=(-p:Version="$REQUESTED_PACKAGE_VERSION")
+          fi
           dotnet --version | tee artifacts/build-test/sdk-version.txt
-          dotnet build Incursa.OpenAI.Mcp.slnx -c Release --no-restore --verbosity minimal 2>&1 | tee artifacts/build-test/build.log
+          dotnet build Incursa.OpenAI.Mcp.slnx -c Release --no-restore --verbosity minimal "${version_args[@]}" 2>&1 | tee artifacts/build-test/build.log
       - name: Test
         run: >-
           dotnet test Incursa.OpenAI.Mcp.slnx -c Release --no-build --verbosity minimal
           --logger trx --results-directory artifacts/build-test/test-results
       - name: Pack
         id: pack
-        run: dotnet pack Incursa.OpenAI.Mcp.slnx -c Release --no-build -o nupkgs --verbosity minimal
+        run: |
+          version_args=()
+          if [[ -n "$REQUESTED_PACKAGE_VERSION" ]]; then
+            version_args=(-p:Version="$REQUESTED_PACKAGE_VERSION")
+          fi
+          dotnet pack Incursa.OpenAI.Mcp.slnx -c Release --no-build -o nupkgs --verbosity minimal "${version_args[@]}"
+          echo "artifact_suffix=$ARTIFACT_SUFFIX" >> "$GITHUB_OUTPUT"
       - name: Verify packed packages in clean consumers
         run: >-
           python3 eng/check-package-consumer.py --packages nupkgs
