@@ -12,7 +12,7 @@ The libraries extend the official [Model Context Protocol C# SDK](https://github
 
 The reference app exposes a callable global and thread entrypoint, its UI resource, and read-only composer mentions through the authenticated `/mcp` catalog. Live ChatGPT behavior is unverified. [Reference app](samples/Incursa.OpenAI.Mcp.ReferenceApp/README.md) · [Capability matrix](docs/capability-matrix.md) · [Local discovery evidence](docs/evidence/discovery.md)
 
-See [private installation](docs/private-installation.md) for package pinning, CI artifact downloads, and private feed setup, and [the proposed release process](docs/release-process.md) for release review.
+See [package consumption and private app installation](docs/private-installation.md) for package pinning, local builds, CI artifact downloads, and feed setup. [Proposed release process](docs/release-process.md)
 
 ## Build and test
 

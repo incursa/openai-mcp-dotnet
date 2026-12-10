@@ -1,8 +1,8 @@
-# Private installation
+# Package consumption and private app installation
 
 ## Install the .NET packages
 
-All three packages support `net8.0` and `net10.0`. Use the private CI artifact as a local NuGet source, or use an existing approved private feed that carries the packages.
+All three packages support `net8.0` and `net10.0` and use the Apache-2.0 license. Each package includes `LICENSE`, `NOTICE.md`, and its own `README.md`. For prerelease testing, use a local build, an accessible CI artifact, or an approved feed that carries the packages. After publication to NuGet.org, restore the approved release version directly from that feed. [License](../LICENSE) · [Notices](../NOTICE.md)
 
 | Package | Direct dependencies on both targets |
 | --- | --- |
@@ -74,7 +74,7 @@ dotnet restore --configfile ./NuGet.config --verbosity minimal
 dotnet build --no-restore --verbosity minimal
 ```
 
-To pack and check both clean consumers from a local clone of this repository, run `python3 eng/check-package-consumer.py` with the .NET SDKs selected by `global.json` and the .NET 8 and 10 SDKs installed. The script prints the package and evidence folders under `artifacts/package-consumer/`. To verify existing packages, add `--packages /path/to/nupkgs`.
+To pack and check both clean consumers from a local clone, install the SDK selected by `global.json` and the .NET 8 and 10 SDKs, then run `python3 eng/check-package-consumer.py` from the repository root. The script checks the license expression and packaged license, notice, and readme. It restores each consumer with an empty cache, using the local packages and NuGet.org for their public dependencies. It prints the package and evidence folders under `artifacts/package-consumer/`. To verify existing packages, add `--packages /path/to/nupkgs`.
 
 ### Restore offline
 

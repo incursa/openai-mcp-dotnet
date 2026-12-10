@@ -16,13 +16,15 @@ Additional pinned protocol references are recorded in [upstream references](docs
 
 ### OpenAI MCP Extensions test fixtures
 
-The three JSON files under `tests/Incursa.OpenAI.Mcp.Extensions.Tests/Fixtures/` are adapted excerpts of OpenAI MCP Extensions specification examples under Apache-2.0. They retain the wire values needed by the assertions.
+The five JSON files under `tests/Incursa.OpenAI.Mcp.Extensions.Tests/Fixtures/` reproduce or adapt OpenAI MCP Extensions specification examples under Apache-2.0. They retain the wire values needed by the assertions.
 
 | Local fixture | Upstream example and local changes |
 | --- | --- |
 | `global-entrypoint.json` | Extracts the `_meta` object from the [global entrypoint example](https://github.com/openai/mcp-extensions/blob/36f8b38df179144b44d157133bbc5f7c6e353ace/docs/spec.md#global-entrypoint). |
 | `settings-capability.json` | Extracts the `extensions` member from the [settings discovery example](https://github.com/openai/mcp-extensions/blob/36f8b38df179144b44d157133bbc5f7c6e353ace/docs/spec.md#L557-L580). |
 | `modern-elicitation.json` | Extracts the request from the [multi-round-trip elicitation example](https://github.com/openai/mcp-extensions/blob/36f8b38df179144b44d157133bbc5f7c6e353ace/docs/spec.md#multi-round-trip-elicitation) and replaces the resource schema with a required synthetic project-code string. |
+| `deep-link-initialize.json` | Reproduces the MCP App initialize result from the [deep-link examples](https://github.com/openai/mcp-extensions/blob/36f8b38df179144b44d157133bbc5f7c6e353ace/docs/spec.md#deep-links). |
+| `deep-link-host-context-changed.json` | Reproduces the host-context update notification from the [deep-link examples](https://github.com/openai/mcp-extensions/blob/36f8b38df179144b44d157133bbc5f7c6e353ace/docs/spec.md#deep-links). |
 
 ### NuGet dependencies
 
