@@ -4,7 +4,7 @@ The reference app registers global and thread entrypoints, UI display metadata, 
 
 The synthetic form tool is callable through the same catalog. Extended form support is declared by the client. [Local elicitation evidence](evidence/elicitation.md)
 
-Live ChatGPT installation, navigation, rendering, deep-link delivery, the composer picker, and native form rendering and continuation are unverified.
+Live ChatGPT installation, navigation, rendering, deep-link delivery, the composer picker, native form rendering and continuation, and event webhook interoperability are unverified.
 
 | Capability | .NET server/shared | Reference MCP catalog | Browser/host |
 | --- | --- | --- | --- |
@@ -23,5 +23,5 @@ Live ChatGPT installation, navigation, rendering, deep-link delivery, the compos
 | Message initiation | Shared DTO | Absent | Browser method |
 | File resources/write | Metadata and URI contracts | Absent | Host-mediated ETags and writes |
 | WebMCP | Documentation | Absent | Browser `document.modelContext` |
-| Events webhook | Vendor-neutral webhook services and explicit profiles | Absent | Callback receiver |
+| Events webhook | SEP-3415 webhook handlers, verified subscriptions, signed delivery and bounded retries | `io.modelcontextprotocol/events` and the webhook-only `reference.signal` event. `events/list`, `events/subscribe`, and `events/unsubscribe` over Streamable HTTP | Local callback receiver verifies signatures and deduplicates events per subscription. [Local webhook evidence](evidence/events-webhooks.md) |
 | Events poll/stream | Unimplemented | Absent | — |

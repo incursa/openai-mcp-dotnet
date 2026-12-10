@@ -2,13 +2,36 @@
 
 ASP.NET Core services for authenticated, signed MCP Events webhook delivery.
 
+Register a catalog with the official MCP builder. Each definition supplies the input and payload schemas and a predicate that validates subscription arguments. Map the authenticated caller to a stable identity that includes the tenant or issuer when subject IDs can overlap.
+
 ```csharp
-services.AddMcpEventWebhooks(options =>
-{
-    options.MaximumSubscriptionTtl = TimeSpan.FromDays(30);
-});
 services.AddSingleton<IEventAuthorizationService, ApplicationEventAuthorization>();
 services.AddSingleton<IEventSubscriptionStore, DurableEventSubscriptionStore>();
+
+services.AddMcpServer()
+    .WithHttpTransport()
+    .WithMcpEventWebhooks(eventDefinitions, GetPrincipalId, options =>
+    {
+        options.MaximumSubscriptionTtl = TimeSpan.FromDays(1);
+    });
+
+// Apply the application's authentication and authorization middleware.
+app.MapMcp("/mcp").RequireAuthorization();
 ```
 
-The default authorization service denies all subscription and delivery attempts. Production applications must register authorization and durable storage. Callback validation requires HTTPS, rejects special-purpose destinations, resolves again before every connection, pins the selected public address, disables redirects and proxies, and preserves the original host for TLS SNI.
+The extension advertises `io.modelcontextprotocol/events` in `capabilities.extensions`. The fixed `events/list` catalog declares `delivery: ["webhook"]` for every event. Clients subscribe with `name`, optional `arguments`, and `delivery` containing `mode`, HTTPS `url` and a client-generated Standard Webhooks signing key in `secret`. They refresh against the same key tuple before the returned `refreshBefore`, or call `events/unsubscribe` with `name`, the same arguments and `delivery.url`. Send `Mcp-Name` for subscribe and unsubscribe on modern Streamable HTTP. The emit-only catalog serves live occurrences. Poll, stream, replay and list-change notifications are unavailable. ChatGPT and other live hosts remain unverified. [Local integration evidence](../../docs/evidence/events-webhooks.md)
+
+For a new callback, the service verifies a signed challenge and persists the subscription after the receiver echoes it. Callback validation requires HTTPS, rejects special-purpose destinations, resolves again before each outbound connection, pins the selected address, disables redirects and proxies, and preserves the original hostname for TLS.
+
+Inject `EventWebhookPublisher` where your application produces events. Pass an `EventEnvelope` with a stable upstream event ID and a predicate that applies your recipient scope and subscription filters. The call waits for fan-out and bounded retries. Each retry uses the same message ID and a fresh signing timestamp, and checks subscription expiry, removal and delivery authorization before sending. Receivers should verify signatures over the raw HTTP body and deduplicate retries by `webhook-id` or repeated upstream occurrences by the pair of subscription ID and `eventId`. For durable publication, invoke the publisher from your application's queue or outbox.
+
+## Replacing defaults
+
+Register service replacements as singletons before `WithMcpEventWebhooks`. To replace an existing registration, use `services.Replace(...)` from `Microsoft.Extensions.DependencyInjection.Extensions`. The builder registers the same defaults as `AddMcpEventWebhooks`, which can also be used by applications calling the services directly.
+
+- `IEventSubscriptionStore` defaults to a single-process in-memory store. Use a [durable implementation](../Incursa.Mcp.Extensions.Events/README.md) when subscriptions must survive restarts or be shared among replicas. Publishing prunes expired records. Hosts that can be idle for long periods can schedule `DeleteExpiredAsync` with `IEventClock.UtcNow`.
+- `IEventAuthorizationService` defaults to deny all. Implement subscription admission and delivery-time access checks. Override the request overload to authorize the supplied arguments as well as the principal, event and callback.
+- `IEventSecretProtector` defaults to ASP.NET Core Data Protection. Persist and share its key ring with replicas that share a subscription store, or supply a protector backed by your key management system.
+- `ICallbackEndpointValidator` defaults to public HTTPS destination validation. A replacement can enforce an application allowlist and should preserve DNS resolution and address pinning on every connection.
+- `IEventClock` defaults to UTC wall-clock time. `IEventSecretGenerator` uses cryptographic randomness for direct lifecycle calls that generate keys. Protocol subscribers supply their own signing keys.
+- `IEventWebhookDeliveryClient` defaults to signed HTTP POST. A replacement should implement the overload that receives a message ID, retain that ID across retries, recheck delivery authorization, and report retryable failures to the publisher.

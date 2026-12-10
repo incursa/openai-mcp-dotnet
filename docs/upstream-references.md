@@ -25,3 +25,8 @@ The historical MCP Events design sketch is rationale only. SEP-3415 Beta is norm
 
 - The capability declarations, MRTR schema placement, and legacy request method follow the [pinned extended form specification](https://github.com/openai/mcp-extensions/blob/36f8b38df179144b44d157133bbc5f7c6e353ace/docs/spec.md#openai-form-elicitation).
 - The MRTR and legacy execution tests use the pinned SDK's public APIs and Streamable HTTP transport. [Local elicitation evidence](evidence/elicitation.md)
+
+## Event webhook conformance
+
+- Discovery, subscription and webhook delivery follow the [pinned SEP-3415 Beta webhook contract](https://github.com/modelcontextprotocol/ext-events/blob/c77b84395eff0ae32f53b0516c2214fe276ed050/specification/beta/events/events.mdx).
+- Webhook verification uses the [pinned Standard Webhooks signing contract](https://github.com/standard-webhooks/standard-webhooks/blob/20230288158cf2161550b5943c10311bff6cd06d/spec/standard-webhooks.md). [Local webhook evidence](evidence/events-webhooks.md)
