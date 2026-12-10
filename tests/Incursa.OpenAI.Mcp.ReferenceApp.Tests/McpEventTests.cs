@@ -1,3 +1,17 @@
+// Copyright (c) Incursa
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
@@ -28,6 +42,7 @@ public sealed class McpEventTests
     private const string Legacy = "2025-11-25";
     private const string WriteScopes = "reference.read reference.write";
     private const string SubscriptionScopes = "reference.read reference.events";
+
     private static CancellationToken TestCancellation => TestContext.Current.CancellationToken;
 
     [Theory]
@@ -104,7 +119,10 @@ public sealed class McpEventTests
         await SendAsync(client, EventProtocolConstants.SubscribeMethod, receiver.SubscribeParameters("/second"));
 
         var publisher = factory.Services.GetRequiredService<EventWebhookPublisher>();
-        var envelope = new EventEnvelope("synthetic-upstream-id", EventName, receiver.Clock.UtcNow,
+        var envelope = new EventEnvelope(
+            "synthetic-upstream-id",
+            EventName,
+            receiver.Clock.UtcNow,
             JsonSerializer.SerializeToElement(new { synthetic = true }));
         await publisher.PublishAsync(envelope, _ => true, TestCancellation);
 
@@ -263,17 +281,22 @@ public sealed class McpEventTests
 
     private static Task<McpClient> ConnectAsync(
         HttpClient http, string tenant = "demo", string scopes = SubscriptionScopes, string version = Modern) =>
-        McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
-        {
-            Endpoint = new Uri(http.BaseAddress!, "/mcp"),
-            TransportMode = HttpTransportMode.StreamableHttp,
-            EnableStandaloneGetStream = false,
-            AdditionalHeaders = DemoHeaders(tenant, scopes),
-        }, http), new McpClientOptions
-        {
-            ProtocolVersion = version,
-            ClientInfo = new Implementation { Name = "webhook-test", Version = "1.0" },
-        }, cancellationToken: TestCancellation);
+        McpClient.CreateAsync(
+            new HttpClientTransport(
+                new HttpClientTransportOptions
+                {
+                    Endpoint = new Uri(http.BaseAddress!, "/mcp"),
+                    TransportMode = HttpTransportMode.StreamableHttp,
+                    EnableStandaloneGetStream = false,
+                    AdditionalHeaders = DemoHeaders(tenant, scopes),
+                },
+                http),
+            new McpClientOptions
+            {
+                ProtocolVersion = version,
+                ClientInfo = new Implementation { Name = "webhook-test", Version = "1.0" },
+            },
+            cancellationToken: TestCancellation);
 
     private static Dictionary<string, string> DemoHeaders(string tenant, string scopes) => new()
     {
@@ -297,12 +320,14 @@ public sealed class McpEventTests
     private static async Task<JsonObject> SendAsync(McpClient client, string method, JsonObject? parameters = null)
     {
 #pragma warning disable MCPEXP002 // Public SDK routing header support for custom methods.
-        var response = await client.SendRequestAsync(new JsonRpcRequest
-        {
-            Method = method,
-            Params = parameters,
-            Context = new JsonRpcMessageContext { RoutingName = parameters?["name"]?.GetValue<string>() },
-        }, TestCancellation);
+        var response = await client.SendRequestAsync(
+            new JsonRpcRequest
+            {
+                Method = method,
+                Params = parameters,
+                Context = new JsonRpcMessageContext { RoutingName = parameters?["name"]?.GetValue<string>() },
+            },
+            TestCancellation);
 #pragma warning restore MCPEXP002
         return response.Result.ShouldBeOfType<JsonObject>();
     }
@@ -336,13 +361,21 @@ public sealed class McpEventTests
     private sealed class TestClock : IEventClock
     {
         private long ticks = DateTimeOffset.UtcNow.UtcTicks;
+
         public DateTimeOffset UtcNow => new(Interlocked.Read(ref ticks), TimeSpan.Zero);
+
         public void Advance(TimeSpan elapsed) => Interlocked.Add(ref ticks, elapsed.Ticks);
     }
 
     private sealed class DeliveryAuthorization : IEventAuthorizationService
     {
-        public volatile bool AllowDelivery = true;
+        private volatile bool allowDelivery = true;
+
+        public bool AllowDelivery
+        {
+            get => allowDelivery;
+            set => allowDelivery = value;
+        }
 
         public ValueTask<bool> CanSubscribeAsync(string principalId, string eventName, Uri callbackUrl, CancellationToken cancellationToken) =>
             ValueTask.FromResult(true);
@@ -356,6 +389,7 @@ public sealed class McpEventTests
     private sealed class Receiver(WebApplication app) : IAsyncDisposable
     {
         private int eventAttempts;
+
         public string SigningKey { get; } = MakeSigningKey(32);
         public Uri Address => new(app.Urls.Single());
         public TestClock Clock { get; } = new();

@@ -1,3 +1,17 @@
+// Copyright (c) Incursa
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 using System.Security.Authentication;
 using System.Security.Claims;
 using System.Text.Json;
@@ -13,10 +27,11 @@ internal sealed class WebhookEventHandlers(
     IReadOnlyDictionary<string, WebhookEventDefinition> catalog,
     Func<ClaimsPrincipal, string?> getPrincipalId)
 {
-    private static readonly JsonElement EmptyArguments = JsonSerializer.Deserialize<JsonElement>("{}");
     private const int NotFound = -32023;
     private const int Forbidden = -32024;
     private const int Unsupported = -32026;
+
+    private static readonly JsonElement EmptyArguments = JsonSerializer.Deserialize<JsonElement>("{}");
 
     public ValueTask<JsonNode?> ListAsync(RequestContext<JsonNode?> context, CancellationToken cancellationToken)
     {
@@ -143,7 +158,8 @@ internal sealed class WebhookEventHandlers(
         }
 
         var delivery = parameters.TryGetProperty("delivery", out var value) && value.ValueKind == JsonValueKind.Object
-            ? value : throw Invalid("delivery must be an object.");
+            ? value
+            : throw Invalid("delivery must be an object.");
         if (!Uri.TryCreate(ReadString(delivery, "url"), UriKind.Absolute, out var callbackUrl) ||
             callbackUrl.Scheme != Uri.UriSchemeHttps || callbackUrl.UserInfo.Length != 0 || callbackUrl.Fragment.Length != 0)
         {
@@ -163,7 +179,9 @@ internal sealed class WebhookEventHandlers(
 
     private static string ReadString(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String &&
-        value.GetString() is { } text && !string.IsNullOrWhiteSpace(text) ? text : throw Invalid($"{name} must be a non-empty string.");
+        value.GetString() is { } text && !string.IsNullOrWhiteSpace(text)
+            ? text
+            : throw Invalid($"{name} must be a non-empty string.");
 
     private static TimeSpan ReadTtl(JsonElement parameters, TimeSpan maximum)
     {
@@ -228,7 +246,8 @@ internal sealed class WebhookEventHandlers(
 
     private static McpProtocolException CallbackError(string reason)
     {
-        var error = new McpProtocolException("Callback endpoint verification failed.",
+        var error = new McpProtocolException(
+            "Callback endpoint verification failed.",
             (McpErrorCode)EventProtocolConstants.CallbackEndpointError(EventCompatibilityProfile.Sep3415Beta));
         error.Data["reason"] = reason;
         return error;

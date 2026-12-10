@@ -1,3 +1,17 @@
+// Copyright (c) Incursa
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -53,8 +67,12 @@ internal sealed class ReferenceFormTool
         {
             var key = attempt == 1 ? FirstRound : SecondRound;
             var response = await OpenAiElicitationExecution.RequestFormAsync(
-                context, key, attempt == 1 ? Prompt : $"Try again. {Requirements}", Schema,
-                requestState: key, allowLegacyServerRequests: context.Server.SessionId is not null,
+                context,
+                key,
+                attempt == 1 ? Prompt : $"Try again. {Requirements}",
+                Schema,
+                requestState: key,
+                allowLegacyServerRequests: context.Server.SessionId is not null,
                 cancellationToken: cancellationToken);
 
             if (response is null)
@@ -97,8 +115,10 @@ internal sealed class ReferenceFormTool
         content.TryGetValue("label", out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     private static int? ReadCopies(IDictionary<string, JsonElement> content) =>
-        content.TryGetValue("copies", out var value) && value.ValueKind == JsonValueKind.Number
-            && value.TryGetInt32(out var copies) ? copies : null;
+        content.TryGetValue("copies", out var value) && value.ValueKind == JsonValueKind.Number &&
+        value.TryGetInt32(out var copies)
+            ? copies
+            : null;
 
     public sealed record FormResult(string Status, string Message, FormValues? Values = null);
 

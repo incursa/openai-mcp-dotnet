@@ -1,3 +1,17 @@
+// Copyright (c) Incursa
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 using System.Text.Json;
 
 namespace Incursa.Mcp.Extensions.Events;
@@ -13,7 +27,7 @@ public sealed class EventSubscriptionService
     private readonly IEventClock clock;
     private readonly TimeSpan maximumTtl;
 
-    /// <summary>Creates the lifecycle service with a bounded maximum TTL.</summary>
+    /// <summary>Initializes a new instance of the <see cref="EventSubscriptionService"/> class with a bounded maximum TTL.</summary>
     public EventSubscriptionService(
         IEventSubscriptionStore store,
         IEventAuthorizationService authorization,
@@ -71,8 +85,15 @@ public sealed class EventSubscriptionService
         {
             // The verification POST carries the same routing handle as later deliveries.
             var candidate = new EventSubscription(
-                existing?.Id ?? $"sub_{identity}", identity, request.PrincipalId, request.CallbackUrl, request.EventName,
-                request.Arguments.Clone(), now, now, string.Empty);
+                existing?.Id ?? $"sub_{identity}",
+                identity,
+                request.PrincipalId,
+                request.CallbackUrl,
+                request.EventName,
+                request.Arguments.Clone(),
+                now,
+                now,
+                string.Empty);
             await verifyCallback(candidate, signingKey!, cancellationToken).ConfigureAwait(false);
             now = clock.UtcNow;
             var previous = await store.FindByIdentityAsync(identity, cancellationToken).ConfigureAwait(false);
@@ -122,7 +143,10 @@ public sealed class EventSubscriptionService
 
     /// <summary>Cancels a webhook subscription using its authenticated owner's canonical subscription key.</summary>
     public async ValueTask<bool> CancelWebhookAsync(
-        string principalId, Uri callbackUrl, string eventName, JsonElement arguments,
+        string principalId,
+        Uri callbackUrl,
+        string eventName,
+        JsonElement arguments,
         CancellationToken cancellationToken = default)
     {
         var identity = CanonicalSubscriptionIdentity.Create(principalId, callbackUrl, eventName, arguments);

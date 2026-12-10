@@ -1,3 +1,17 @@
+// Copyright (c) Incursa
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -172,10 +186,14 @@ public sealed class McpElicitationTests(WebApplicationFactory<Program> factory, 
         AssertFinal(fallback, "arguments_required");
         fallback["structuredContent"]!["message"]!.GetValue<string>().ShouldContain("Supply label and copies");
 
-        await client.CallToolAsync(Tool, new Dictionary<string, object?> { ["label"] = "ALPHA", ["copies"] = 2 },
+        await client.CallToolAsync(
+            Tool,
+            new Dictionary<string, object?> { ["label"] = "ALPHA", ["copies"] = 2 },
             cancellationToken: cancellationToken);
         AssertFinal(wire.Result(wire.Requests(RequestMethods.ToolsCall)[^1]), "accepted");
-        await client.CallToolAsync(Tool, new Dictionary<string, object?> { ["label"] = "ALPHA" },
+        await client.CallToolAsync(
+            Tool,
+            new Dictionary<string, object?> { ["label"] = "ALPHA" },
             cancellationToken: cancellationToken);
         AssertFinal(wire.Result(wire.Requests(RequestMethods.ToolsCall)[^1]), "invalid");
         wire.ServerRequests.ShouldBeEmpty();
@@ -189,18 +207,20 @@ public sealed class McpElicitationTests(WebApplicationFactory<Program> factory, 
         var wire = new WireTransport(http, output);
         await using var client = await ConnectAsync(wire, Modern, "extended", cancellationToken);
 
-        await client.SendRequestAsync(new JsonRpcRequest
-        {
-            Method = RequestMethods.ToolsCall,
-            Params = new JsonObject
+        await client.SendRequestAsync(
+            new JsonRpcRequest
             {
-                ["name"] = Tool,
-                ["_meta"] = new JsonObject
+                Method = RequestMethods.ToolsCall,
+                Params = new JsonObject
                 {
-                    [MetaKeys.ClientCapabilities] = new JsonObject { ["elicitation"] = new JsonObject() },
+                    ["name"] = Tool,
+                    ["_meta"] = new JsonObject
+                    {
+                        [MetaKeys.ClientCapabilities] = new JsonObject { ["elicitation"] = new JsonObject() },
+                    },
                 },
             },
-        }, cancellationToken);
+            cancellationToken);
 
         var call = wire.Requests(RequestMethods.ToolsCall).Single();
         AssertJson(call["params"]!["_meta"]![MetaKeys.ClientCapabilities], """
@@ -215,26 +235,32 @@ public sealed class McpElicitationTests(WebApplicationFactory<Program> factory, 
             configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Mcp:EnableLegacyElicitation"] = "true" })));
 
     private static Task<McpClient> ConnectAsync(
-        WireTransport transport, string version, string capabilities, CancellationToken token,
+        WireTransport transport,
+        string version,
+        string capabilities,
+        CancellationToken token,
         Func<ElicitRequestParams?, CancellationToken, ValueTask<ElicitResult>>? handler = null) =>
-        McpClient.CreateAsync(transport, new McpClientOptions
-        {
-            ClientInfo = new Implementation { Name = "reference-form-test", Version = "1.0" },
-            ProtocolVersion = version,
-            Capabilities = new ClientCapabilities
+        McpClient.CreateAsync(
+            transport,
+            new McpClientOptions
             {
-                Elicitation = capabilities switch
+                ClientInfo = new Implementation { Name = "reference-form-test", Version = "1.0" },
+                ProtocolVersion = version,
+                Capabilities = new ClientCapabilities
                 {
-                    "core" or "both" => new() { Form = new() },
-                    "url" => new() { Url = new() },
-                    _ => null,
+                    Elicitation = capabilities switch
+                    {
+                        "core" or "both" => new() { Form = new() },
+                        "url" => new() { Url = new() },
+                        _ => null,
+                    },
+                    Extensions = capabilities is "both" or "extended" or "url"
+                        ? new Dictionary<string, object> { [Extended] = JsonNode.Parse("""{"form":{}}""")! }
+                        : null,
                 },
-                Extensions = capabilities is "both" or "extended" or "url"
-                    ? new Dictionary<string, object> { [Extended] = JsonNode.Parse("""{"form":{}}""")! }
-                    : null,
+                Handlers = new McpClientHandlers { ElicitationHandler = handler },
             },
-            Handlers = new McpClientHandlers { ElicitationHandler = handler },
-        }, cancellationToken: token);
+            cancellationToken: token);
 
     private static string AnswerJson(string action) => action switch
     {
@@ -280,20 +306,23 @@ public sealed class McpElicitationTests(WebApplicationFactory<Program> factory, 
         : IClientTransport
     {
         private readonly ConcurrentQueue<(bool FromClient, JsonObject Message)> trace = new();
-        private readonly HttpClientTransport transport = new(new HttpClientTransportOptions
-        {
-            Endpoint = new Uri(http.BaseAddress!, "/mcp"),
-            TransportMode = HttpTransportMode.StreamableHttp,
-            EnableStandaloneGetStream = false,
-            AdditionalHeaders = new Dictionary<string, string>
+        private readonly HttpClientTransport transport = new(
+            new HttpClientTransportOptions
             {
-                ["X-Demo-User"] = "test-user",
-                ["X-Demo-Tenant"] = "demo",
-                ["X-Demo-Scopes"] = "reference.read",
+                Endpoint = new Uri(http.BaseAddress!, "/mcp"),
+                TransportMode = HttpTransportMode.StreamableHttp,
+                EnableStandaloneGetStream = false,
+                AdditionalHeaders = new Dictionary<string, string>
+                {
+                    ["X-Demo-User"] = "test-user",
+                    ["X-Demo-Tenant"] = "demo",
+                    ["X-Demo-Scopes"] = "reference.read",
+                },
             },
-        }, http);
+            http);
 
         public string Name => transport.Name;
+
         public JsonObject[] ServerRequests => trace.Where(entry => !entry.FromClient && entry.Message["method"] is not null
                 && entry.Message["id"] is not null).Select(entry => entry.Message).ToArray();
 
