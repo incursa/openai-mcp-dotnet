@@ -12,6 +12,8 @@ The libraries extend the official [Model Context Protocol C# SDK](https://github
 
 The sample under `samples/Incursa.OpenAI.Mcp.ReferenceApp` demonstrates incremental adoption with synthetic business records. It is not an ERP implementation.
 
+See [private installation](docs/private-installation.md) for package pinning, CI artifact downloads, and private feed setup, and [the proposed release process](docs/release-process.md) for release review.
+
 ## Build and test
 
 ```powershell
@@ -20,6 +22,8 @@ dotnet build Incursa.OpenAI.Mcp.slnx -c Release --no-restore
 dotnet test Incursa.OpenAI.Mcp.slnx -c Release --no-build
 dotnet pack Incursa.OpenAI.Mcp.slnx -c Release --no-build -o nupkgs
 ```
+
+With the .NET 8 and 10 SDKs installed alongside the repository SDK, run `python3 eng/check-package-consumer.py --packages nupkgs` to verify clean restores and builds of the packed packages on both frameworks.
 
 ## Design boundaries
 
@@ -30,4 +34,4 @@ dotnet pack Incursa.OpenAI.Mcp.slnx -c Release --no-build -o nupkgs
 - Browser-only host methods stay in the official JavaScript SDKs.
 - Host qualification is recorded separately from protocol conformance.
 
-Start with [architecture](docs/architecture.md), [incremental adoption](docs/incremental-adoption.md), and [private installation](docs/private-installation.md).
+Start with [architecture](docs/architecture.md) and [incremental adoption](docs/incremental-adoption.md).
