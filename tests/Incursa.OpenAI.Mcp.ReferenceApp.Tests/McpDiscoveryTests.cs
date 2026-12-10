@@ -1,3 +1,17 @@
+// Copyright (c) Incursa
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 using System.Net.ServerSentEvents;
 using System.Text.Json.Nodes;
 using Incursa.OpenAI.Mcp.Extensions;
@@ -108,7 +122,9 @@ public sealed class McpDiscoveryTests(WebApplicationFactory<Program> factory, IT
             .Select(project => project!["id"]!.GetValue<string>())
             .ShouldBe(["project_launch", "project_refresh"]);
 
-        await client.CallToolAsync("reference_search_mentions", new Dictionary<string, object?> { ["query"] = "STORE" },
+        await client.CallToolAsync(
+            "reference_search_mentions",
+            new Dictionary<string, object?> { ["query"] = "STORE" },
             cancellationToken: cancellationToken);
         var search = wire.Last("tools/call").Result;
         AssertJson(search["content"], "[]");
@@ -132,17 +148,23 @@ public sealed class McpDiscoveryTests(WebApplicationFactory<Program> factory, IT
         using var http = factory.CreateDefaultClient(wire);
         await using var client = await ConnectAsync(http, ModernVersion, cancellationToken);
 
-        await client.CallToolAsync("reference_search_mentions", new Dictionary<string, object?>(),
+        await client.CallToolAsync(
+            "reference_search_mentions",
+            new Dictionary<string, object?>(),
             cancellationToken: cancellationToken);
         wire.Last("tools/call").Result["isError"]!.GetValue<bool>().ShouldBeTrue();
 
-        await client.CallToolAsync("reference_search_mentions", new Dictionary<string, object?> { ["query"] = "" },
+        await client.CallToolAsync(
+            "reference_search_mentions",
+            new Dictionary<string, object?> { ["query"] = string.Empty },
             cancellationToken: cancellationToken);
         wire.Last("tools/call").Result["structuredContent"]!["items"]!.AsArray()
             .Select(item => item!["uri"]!.GetValue<string>()).ShouldBe(
                 ["incursa-reference://project/project_launch", "incursa-reference://project/project_refresh"]);
 
-        await client.CallToolAsync("reference_search_mentions", new Dictionary<string, object?> { ["query"] = "Other tenant" },
+        await client.CallToolAsync(
+            "reference_search_mentions",
+            new Dictionary<string, object?> { ["query"] = "Other tenant" },
             cancellationToken: cancellationToken);
         AssertJson(wire.Last("tools/call").Result["structuredContent"], """{"items":[]}""");
 
@@ -153,7 +175,7 @@ public sealed class McpDiscoveryTests(WebApplicationFactory<Program> factory, IT
 
     private static Task<McpClient> ConnectAsync(HttpClient http, string version, CancellationToken cancellationToken)
     {
-        var transport = new HttpClientTransport(new HttpClientTransportOptions
+        var transportOptions = new HttpClientTransportOptions
         {
             Endpoint = new Uri(http.BaseAddress!, "/mcp"),
             TransportMode = HttpTransportMode.StreamableHttp,
@@ -164,9 +186,10 @@ public sealed class McpDiscoveryTests(WebApplicationFactory<Program> factory, IT
                 ["X-Demo-Tenant"] = "demo",
                 ["X-Demo-Scopes"] = "reference.read",
             },
-        }, http);
+        };
+        var transport = new HttpClientTransport(transportOptions, http);
 
-        return McpClient.CreateAsync(transport, new McpClientOptions
+        var clientOptions = new McpClientOptions
         {
             ClientInfo = new Implementation { Name = "reference-catalog-test", Version = "1.0" },
             ProtocolVersion = version,
@@ -179,7 +202,8 @@ public sealed class McpDiscoveryTests(WebApplicationFactory<Program> factory, IT
                     },
                 }
                 : new ClientCapabilities(),
-        }, cancellationToken: cancellationToken);
+        };
+        return McpClient.CreateAsync(transport, clientOptions, cancellationToken: cancellationToken);
     }
 
     private static void AssertJson(JsonNode? actual, string expected) =>
