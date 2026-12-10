@@ -10,7 +10,7 @@ This repository implements upstream wire contracts and uses official SDK package
 - OpenAI MCP Extensions is licensed under Apache-2.0. [OpenAI MCP Extensions license](https://github.com/openai/mcp-extensions/blob/36f8b38df179144b44d157133bbc5f7c6e353ace/LICENSE)
 - Agent Plugins licenses its software and schemas under Apache-2.0 and its specification, documentation, and examples under CC BY 4.0. [Agent Plugins licenses](https://github.com/agentplugins/agent-plugins-spec/blob/a22c4937fb463d79e4a9d361580aa56d2116a631/LICENSE.md)
 - Standard Webhooks is licensed under Apache-2.0. [Standard Webhooks license](https://github.com/standard-webhooks/standard-webhooks/blob/20230288158cf2161550b5943c10311bff6cd06d/LICENSE)
-- The community code of conduct adapts Contributor Covenant 2.1. The local change supplies project-specific reporting instructions. [Contributor Covenant 2.1](https://www.contributor-covenant.org/version/2/1/)
+- The community code of conduct adapts Contributor Covenant 2.1 under CC BY 4.0. The local change supplies project-specific reporting instructions. [Contributor Covenant 2.1 license](https://github.com/ContributorCovenant/contributor_covenant/blob/8a3be1350b07f38b53bbc7073f765a48c4c53ce1/LICENSE.md)
 
 Additional pinned protocol references are recorded in [upstream references](docs/upstream-references.md).
 
