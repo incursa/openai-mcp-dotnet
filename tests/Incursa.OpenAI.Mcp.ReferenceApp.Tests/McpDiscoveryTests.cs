@@ -32,7 +32,9 @@ public sealed class McpDiscoveryTests(WebApplicationFactory<Program> factory, IT
         client.NegotiatedProtocolVersion.ShouldBe(version);
         var discovery = wire.Last(discoveryMethod);
         var capabilities = discovery.Result["capabilities"]!;
-        AssertJson(capabilities["extensions"], """{"openai/mentions":{"searchTool":"reference_search_mentions"}}""");
+        AssertJson(capabilities["extensions"], """
+            {"io.modelcontextprotocol/events":{},"openai/mentions":{"searchTool":"reference_search_mentions"}}
+            """);
         capabilities["experimental"].ShouldBeNull();
         AssertJson(capabilities["tools"], "{}");
         AssertJson(capabilities["resources"], "{}");
@@ -57,7 +59,7 @@ public sealed class McpDiscoveryTests(WebApplicationFactory<Program> factory, IT
         await client.ListToolsAsync(cancellationToken: cancellationToken);
         var tools = wire.Last("tools/list").Result["tools"]!.AsArray();
         tools.Select(item => item!["name"]!.GetValue<string>()).ShouldBe(
-            ["reference_complete_task", "reference_list_projects", "reference_open_app", "reference_search_mentions"],
+            ["reference_collect_details", "reference_complete_task", "reference_list_projects", "reference_open_app", "reference_search_mentions"],
             ignoreOrder: true);
         var entrypoint = tools.Single(item => item!["name"]!.GetValue<string>() == "reference_open_app")!;
         AssertJson(entrypoint["inputSchema"]!["properties"], "{}");

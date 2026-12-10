@@ -11,6 +11,8 @@ public static class EventProtocolConstants
     public const string SubscribeMethod = "events/subscribe";
     /// <summary>The subscription cancellation method.</summary>
     public const string UnsubscribeMethod = "events/unsubscribe";
+    /// <summary>The webhook header carrying the server-issued subscription identifier.</summary>
+    public const string SubscriptionIdHeader = "X-MCP-Subscription-Id";
     /// <summary>The catalog-change notification.</summary>
     public const string ListChangedNotification = "notifications/events/list_changed";
 

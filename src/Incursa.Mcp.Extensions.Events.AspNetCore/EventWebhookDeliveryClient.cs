@@ -42,7 +42,16 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
         this.logger = logger;
     }
 
-    public async ValueTask<EventDeliveryResult> DeliverAsync(EventSubscription subscription, EventEnvelope envelope, CancellationToken cancellationToken = default)
+    public ValueTask<EventDeliveryResult> DeliverAsync(EventSubscription subscription, EventEnvelope envelope, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        ArgumentNullException.ThrowIfNull(envelope);
+        var messageId = subscription.WebhookActivationId is not null ? $"msg_{Guid.NewGuid():N}" : envelope.EventId;
+        return DeliverAsync(subscription, envelope, messageId, cancellationToken);
+    }
+
+    public async ValueTask<EventDeliveryResult> DeliverAsync(
+        EventSubscription subscription, EventEnvelope envelope, string messageId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(subscription);
         ArgumentNullException.ThrowIfNull(envelope);
@@ -55,7 +64,16 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
                 return new(false, false, EventDeliveryFailureKind.AuthorizationRevoked);
             }
 
-            var body = JsonSerializer.SerializeToUtf8Bytes(envelope);
+            var body = subscription.WebhookActivationId is not null
+                ? JsonSerializer.SerializeToUtf8Bytes(new
+                {
+                    eventId = envelope.EventId,
+                    name = envelope.EventName,
+                    timestamp = envelope.CreatedAt,
+                    data = envelope.Data,
+                    cursor = (string?)null,
+                })
+                : JsonSerializer.SerializeToUtf8Bytes(envelope);
             if (body.Length > options.MaximumPayloadBytes)
             {
                 return new(false, false, EventDeliveryFailureKind.PayloadTooLarge, (int)HttpStatusCode.RequestEntityTooLarge);
@@ -71,13 +89,19 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
                 return new(false, false, EventDeliveryFailureKind.CallbackRejected);
             }
 
+            var now = clock.UtcNow;
+            if (subscription.WebhookActivationId is not null && subscription.ExpiresAt <= now)
+            {
+                return new(false, false, EventDeliveryFailureKind.SubscriptionExpired);
+            }
+
             var secrets = new List<string> { secretProtector.Unprotect(subscription.ProtectedSecret) };
-            if (subscription.PreviousProtectedSecret is not null && subscription.PreviousSecretExpiresAt > clock.UtcNow)
+            if (subscription.PreviousProtectedSecret is not null && subscription.PreviousSecretExpiresAt > now)
             {
                 secrets.Add(secretProtector.Unprotect(subscription.PreviousProtectedSecret));
             }
 
-            var headers = signer.Sign(envelope.EventId, clock.UtcNow, body, secrets.ToArray());
+            var headers = signer.Sign(messageId, now, body, secrets.ToArray());
             using var client = PinnedWebhookHttpClient.Create(endpoint, options.CallbackTimeout);
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint.Uri)
             {
@@ -87,6 +111,7 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
             request.Headers.TryAddWithoutValidation("webhook-id", headers.Id);
             request.Headers.TryAddWithoutValidation("webhook-timestamp", headers.Timestamp);
             request.Headers.TryAddWithoutValidation("webhook-signature", headers.Signature);
+            request.Headers.TryAddWithoutValidation(EventProtocolConstants.SubscriptionIdHeader, subscription.Id);
 
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             var status = (int)response.StatusCode;
@@ -97,7 +122,11 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
 
             if (status is 425 or 429 or 503 || status >= 500)
             {
-                return new(false, true, EventDeliveryFailureKind.Http5xx, status);
+                var retryAfter = response.Headers.RetryAfter;
+                return new(false, true, EventDeliveryFailureKind.Http5xx, status)
+                {
+                    RetryAfter = retryAfter?.Delta ?? retryAfter?.Date - clock.UtcNow,
+                };
             }
 
             return new(false, false, EventDeliveryFailureKind.Http4xx, status);

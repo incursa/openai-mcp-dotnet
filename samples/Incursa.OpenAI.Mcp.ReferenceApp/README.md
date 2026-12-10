@@ -15,3 +15,21 @@ The authenticated `/mcp` endpoint uses the SDK's Streamable HTTP transport. `ini
 - A global deep link with app-relative path `/projects?q=store` filters the projects shown by the view. The browser bridge reads that path from the host's `openai/deepLink` context.
 
 Live ChatGPT installation, entrypoint rendering, display selection, deep-link delivery, and the composer picker are unverified. [Local MCP response transcript and command](../../docs/evidence/discovery.md)
+
+## Extended forms
+
+Call `reference_collect_details` with `{}` to request a synthetic label and copy count. A valid submission returns `accepted` with both values. The tool returns `declined` or `cancelled` for those actions. Invalid submissions get one more prompt, then return `invalid` if the values still fail validation.
+
+MCP `2026-07-28` uses MRTR over the default stateless `/mcp` endpoint when the client declares both core and extended form support. To try MCP `2025-11-25` legacy forms with a client that handles `openai/elicitation/create`, start the same endpoint with stateful sessions for legacy clients.
+
+```bash
+Mcp__EnableLegacyElicitation=true dotnet run --project samples/Incursa.OpenAI.Mcp.ReferenceApp
+```
+
+Stateful legacy HTTP requires session affinity. The client answers the request while the original tool call is open. A client without the required capabilities, or a legacy client on the default stateless endpoint, gets `arguments_required`. Call the same tool with `{"label":"ALPHA","copies":2}` to supply values directly.
+
+Local SDK integration tests cover both paths. Native ChatGPT form rendering and continuation are unverified. [Local elicitation evidence](../../docs/evidence/elicitation.md)
+
+## Event webhooks
+
+The MCP catalog includes the synthetic `reference.signal` event. Use `reference.read reference.events` with `events/subscribe` and provide a public HTTPS callback that verifies Standard Webhooks signatures and echoes the signed verification challenge. With the same demo tenant and user, call `POST /api/events/demo` with `reference.write` to publish a synthetic occurrence to that principal's active subscriptions. Live host interoperability is unverified. [Local webhook evidence](../../docs/evidence/events-webhooks.md)

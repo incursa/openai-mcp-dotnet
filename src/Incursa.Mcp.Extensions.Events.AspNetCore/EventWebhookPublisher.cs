@@ -1,0 +1,75 @@
+using System.Text.Json;
+using Microsoft.Extensions.Options;
+
+namespace Incursa.Mcp.Extensions.Events.AspNetCore;
+
+/// <summary>Publishes live events to active, verified webhook subscriptions with bounded retries.</summary>
+public sealed class EventWebhookPublisher(
+    IEventSubscriptionStore store,
+    IEventWebhookDeliveryClient delivery,
+    IEventClock clock,
+    IOptions<McpEventOptions> options)
+{
+    /// <summary>Delivers an event to matching subscriptions and waits for delivery attempts to finish.</summary>
+    /// <param name="envelope">The event, including a stable upstream identifier.</param>
+    /// <param name="matches">Applies application-level recipient scope and subscription filters.</param>
+    /// <param name="cancellationToken">Cancels pending attempts.</param>
+    public async Task PublishAsync(
+        EventEnvelope envelope, Func<EventSubscription, bool> matches, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        ArgumentNullException.ThrowIfNull(matches);
+        ArgumentException.ThrowIfNullOrWhiteSpace(envelope.EventId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(envelope.EventName);
+        if (envelope.Data.ValueKind != JsonValueKind.Object)
+        {
+            throw new ArgumentException("Event data must be a JSON object.", nameof(envelope));
+        }
+
+        var now = clock.UtcNow;
+        await store.DeleteExpiredAsync(now, cancellationToken).ConfigureAwait(false);
+        var subscriptions = new List<(string Id, Guid ActivationId)>();
+        await foreach (var subscription in store.ListActiveAsync(now, cancellationToken).ConfigureAwait(false))
+        {
+            if (subscription.WebhookActivationId is { } activationId && subscription.EventName == envelope.EventName && matches(subscription))
+            {
+                subscriptions.Add((subscription.Id, activationId));
+            }
+        }
+
+        var deadline = now.Add(options.Value.MaximumDeliveryAge);
+        await Task.WhenAll(subscriptions.Select(subscription =>
+            DeliverWithRetryAsync(subscription.Id, subscription.ActivationId, envelope, deadline, cancellationToken))).ConfigureAwait(false);
+    }
+
+    private async Task DeliverWithRetryAsync(
+        string subscriptionId, Guid activationId, EventEnvelope envelope, DateTimeOffset deadline, CancellationToken cancellationToken)
+    {
+        var messageId = $"msg_{Guid.NewGuid():N}";
+        for (var attempt = 1; attempt <= options.Value.MaximumDeliveryAttempts; attempt++)
+        {
+            var subscription = await store.FindByIdAsync(subscriptionId, cancellationToken).ConfigureAwait(false);
+            var now = clock.UtcNow;
+            if (subscription is not { Suspended: false } || subscription.WebhookActivationId != activationId ||
+                subscription.ExpiresAt <= now || deadline <= now)
+            {
+                return;
+            }
+
+            var result = await delivery.DeliverAsync(subscription, envelope, messageId, cancellationToken).ConfigureAwait(false);
+            if (result.Succeeded || !result.Retryable || attempt == options.Value.MaximumDeliveryAttempts)
+            {
+                return;
+            }
+
+            var delay = EventWebhookDeliveryClient.GetRetryDelay(attempt, result.RetryAfter);
+            var nextAttempt = clock.UtcNow.Add(delay);
+            if (nextAttempt >= deadline || nextAttempt >= subscription.ExpiresAt)
+            {
+                return;
+            }
+
+            await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+        }
+    }
+}
