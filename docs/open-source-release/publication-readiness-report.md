@@ -101,10 +101,13 @@ CI retains packages, build/test reports, and pack evidence for 14 days. It runs 
 - The owner selected `security-oss@incursa.com` for vulnerability reports and code of conduct enforcement. [Security policy](../../SECURITY.md) · [Code of conduct](../../CODE_OF_CONDUCT.md)
 - Internal work-tracking links were removed from tracked files on this branch and from PR descriptions. Machine-specific paths were removed from tracked files on this branch. The owner accepted publication of the company author email in Git history.
 
+## Completed repository actions
+
+- Deleted all 43 existing GitHub Actions artifacts and verified that zero remained.
+- Applied branch protection on `main`. Merging requires a pull request with zero required approvals and a passing `build-test-pack` status check. Force pushes and branch deletion are blocked. Administrators are exempt (`enforce_admins=false`). All other repository settings, including secret scanning, stayed as configured.
+
 ## Remaining steps
 
-- Delete old CI artifacts. The owner approved the deletion, and execution is pending.
-- Apply branch protection on `main`. The owner approved the configuration, and execution is pending. Require a pull request and the `build-test-pack` status check, with zero required approvals. Block force pushes and branch deletion, with administrators exempt.
 - Complete GitHub private vulnerability reporting and secret scanning setup.
 - Complete live ChatGPT and Secure MCP Tunnel qualification.
 
