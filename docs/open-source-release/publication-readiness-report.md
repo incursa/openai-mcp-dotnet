@@ -75,6 +75,21 @@ The audit covers every `PackageVersion` in `Directory.Packages.props`. PRs #2 an
 
 The resilience and Standard Webhooks package pins are currently unused. The StyleCop analyzer is a private build dependency and is absent from the package dependency lists.
 
+## CI workflow
+
+Every action in `ci.yml` is pinned to the commit that its existing `v4` tag resolved to. The GitHub API confirmed that each commit matches the corresponding point release tag.
+
+| Action | Release | Commit SHA |
+| --- | --- | --- |
+| `actions/checkout` | `v4.4.0` | `11d5960a326750d5838078e36cf38b85af677262` |
+| `actions/setup-dotnet` | `v4.3.1` | `67a3573c9a986a3f9c594539f4ab511d57bb3ce9` |
+| `actions/upload-artifact` | `v4.6.2` | `ea165f8d65b6e75b540449e92b4886f43607fa02` |
+
+CI retains packages, build/test reports, and pack evidence for 14 days. It runs on pull requests and pushes to `main` with read-only contents permission. The workflow configures the SDK from `global.json`, installs the .NET 8 and 10 SDKs, and invokes the package consumer checker with the checkout SHA to verify package metadata, including the Apache license.
+
+- **Dependency Review** was omitted because it requires the dependency graph and paid GitHub Code Security or GitHub Advanced Security for this private repository. [GitHub Dependency Review requirements](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependency-review)
+- **CodeQL code scanning** was omitted because it is disabled here and enabling it for this private repository would require GitHub Code Security and a repository settings change. [GitHub CodeQL private repository requirements](https://docs.github.com/en/code-security/reference/code-scanning/troubleshoot-analysis-errors/private-repository-enablement)
+
 ## Publication blockers and owner decisions
 
 - **License and copyright** — Decided by the owner. Apache-2.0 with copyright held by Incursa.
@@ -82,13 +97,13 @@ The resilience and Standard Webhooks package pins are currently unused. The Styl
 - **Public history and PR metadata** — Decide whether the corporate author email already in history may become public. Remove internal task links from the PR #1 body and review PRs #2 and #3, including comments and links. Both additional PR bodies contain internal links. Review the committed PR #3 material described above. PR body edits affect hosting metadata independently of Git history.
 - **CI artifacts** — The supplied audit recorded three `nuget-packages` artifacts. The subsequent read-only check found ten unexpired artifacts, comprising six package artifacts, two build/test artifacts, and two pack-evidence artifacts. Recheck inventory and decide which artifacts to retain or remove after examining their contents and reviewing run logs for public exposure.
 - **Repository settings** — The prior read-only check found private visibility, no protection or rulesets for `main`, and secret scanning and push protection disabled. Decide on required reviews and checks, enable scanning and push protection, and review the wiki, Actions logs, and other collaboration surfaces before making them public.
-- **Actions and release authorization** — Approve full-commit SHA pinning and a restricted Actions policy. CI runs for pull requests and pushes to `main` with read-only contents permission and uploads packages, build/test reports, and pack evidence. PR #4 configures the SDK from `global.json`, installs the .NET 8 and 10 SDKs, and invokes the consumer checker with the checkout SHA. The existing invocation supports the Apache metadata checks. Approve the release version, publisher ownership and visibility separately. [GitHub Actions guidance](https://docs.github.com/en/actions/reference/security/secure-use)
+- **Actions and release authorization** — Approve a restricted Actions policy. Approve the release version, publisher ownership and visibility separately. [GitHub Actions guidance](https://docs.github.com/en/actions/reference/security/secure-use)
 
 ## Deferred changes by file
 
 | File or area | Follow-up |
 | --- | --- |
-| `.github/workflows/ci.yml` | Pin every action to a verified full commit SHA, keep PR permissions read-only, set artifact retention, and consider dependency review and CodeQL. Verify the checks in hosted CI after the branch is available there. |
+| `.github/workflows/ci.yml` | Verify the checks in hosted CI after the branch is available there. |
 | `Directory.Build.props`, `docs/private-installation.md`, `docs/release-process.md` | Confirm public NuGet installation at the approved version and verify symbols and public debugger source access at publication. |
 | `samples/Incursa.OpenAI.Mcp.ReferenceApp/README.md` and `Program.cs` | Put the demo-only authentication warning near the entry instructions and authentication registration. Keep synthetic records and local examples. |
 | `docs/capability-matrix.md`, `docs/incremental-adoption.md`, `docs/upstream-references.md` | Update compatibility, upstream pins, fixture provenance references, and feature guidance once the relevant changes land. |
