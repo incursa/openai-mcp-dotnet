@@ -31,3 +31,11 @@ dotnet pack Incursa.OpenAI.Mcp.slnx -c Release --no-build -o nupkgs
 - Host qualification is recorded separately from protocol conformance.
 
 Start with [architecture](docs/architecture.md), [incremental adoption](docs/incremental-adoption.md), and [private installation](docs/private-installation.md).
+
+## Status and limitations
+
+Protocol conformance and integration tests cover the implemented wire contracts and the configured compatibility profiles. See the [capability matrix](docs/capability-matrix.md) for the supported subset.
+
+Live ChatGPT and Secure MCP Tunnel qualification has yet to be recorded. The reference app is a demo with synthetic data and development-only authentication. It illustrates MCP integration and provides neither production authentication nor an ERP implementation.
+
+Incursa licenses this repository under [Apache License 2.0](LICENSE). See the [upstream notices](NOTICE.md).

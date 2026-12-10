@@ -1,3 +1,17 @@
+// Copyright (c) Incursa
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 using System.Security.Claims;
 
 namespace Incursa.OpenAI.Mcp.ReferenceApp;
@@ -11,12 +25,14 @@ public sealed class ReferenceStore
         new("customer_harbor", "demo", "Harbor & Pine"),
         new("customer_isolated", "other", "Other Tenant Record"),
     ];
+
     private readonly List<ProjectRecord> projects =
     [
         new("project_launch", "demo", "customer_alpine", "Spring launch", "active"),
         new("project_refresh", "demo", "customer_harbor", "Store refresh", "planning"),
         new("project_private", "other", "customer_isolated", "Other tenant project", "active"),
     ];
+
     private readonly List<TaskRecord> tasks =
     [
         new("task_copy", "demo", "project_launch", "Approve homepage copy", false, 1),

@@ -1,0 +1,47 @@
+root = true
+
+[*]
+indent_style = space
+indent_size = 4
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.cs]
+dotnet_style_qualification_for_field = false:suggestion
+dotnet_style_qualification_for_property = false:suggestion
+dotnet_style_qualification_for_method = false:suggestion
+dotnet_style_require_accessibility_modifiers = always:suggestion
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_var_elsewhere = true:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_prefer_braces = true:suggestion
+
+# Require the complete Apache header on every handwritten C# file.
+dotnet_diagnostic.SA1633.severity = error
+dotnet_diagnostic.SA1634.severity = error
+dotnet_diagnostic.SA1635.severity = error
+dotnet_diagnostic.SA1636.severity = error
+dotnet_diagnostic.SA1637.severity = error
+dotnet_diagnostic.SA1638.severity = error
+dotnet_diagnostic.SA1639.severity = error
+dotnet_diagnostic.SA1640.severity = error
+dotnet_diagnostic.SA1641.severity = error
+
+# The sample and tests intentionally do not generate XML API documentation.
+dotnet_diagnostic.SA0001.severity = suggestion
+# Preserve unqualified member access, consistent with the IDE qualification preferences above.
+dotnet_diagnostic.SA1101.severity = suggestion
+# Existing file-scoped namespaces conventionally follow the using directives.
+dotnet_diagnostic.SA1200.severity = suggestion
+# Contract files order records and their related enums together.
+dotnet_diagnostic.SA1201.severity = suggestion
+# Keep members near related operations when accessibility ordering would split them.
+dotnet_diagnostic.SA1202.severity = suggestion
+# Keep static helpers near the instance behavior they support.
+dotnet_diagnostic.SA1204.severity = suggestion
+# Related wire types share a file so the full contract can be reviewed together.
+dotnet_diagnostic.SA1402.severity = suggestion
+# Contract-group file names describe the group rather than a single type.
+dotnet_diagnostic.SA1649.severity = suggestion
