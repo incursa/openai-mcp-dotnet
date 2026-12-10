@@ -8,16 +8,19 @@ The owner selected Apache License 2.0 and **Incursa** as the copyright holder. T
 | --- | --- |
 | `ad3b2c2d1ee724795d4eb6e2d6d1d780683a43d1` | PR #1 baseline. Reviewed all 83 tracked files, including all three library project files, test fixtures, sample assets, configuration, and documentation. |
 | `e8f7e478b3fd030396ecff19010ef61def11ddc8` | PR #3 qualification notes and evidence reviewed for publication concerns. The evidence covers offline checks. Live ChatGPT and Secure MCP Tunnel remain unverified. |
-| `78561a1f205057247c68b5092dd61e6741bd69aa` | Clean-clone verification of the licensed source, build, packages, and contributor policies. |
+| `8eb6771919e0f31d0678ba1ed87b1a309a6a1cc4` | Updated PR #1 base, including PR #2 discovery and registration and PR #4 package verification and consumption. Reviewed the changes to 30 paths since the baseline. |
+| `953c1aab1c652db68a6c0d6724e140b30980b6e1` | Clean-clone verification of the integrated source, build, three packages, and consumer checks. The tree has 103 tracked files. |
 
 - Redacted Gitleaks 8.30.1 history and working-directory scans returned no findings. Manual review of the PR #1 files found no real credentials, private deployment endpoints, or customer records. The installation guide describes generic infrastructure. The sample manifest uses loopback, and the sample authentication uses demo request headers. Evidence at `docs/private-installation.md:5`, `samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/mcp.json:5`, and `samples/Incursa.OpenAI.Mcp.ReferenceApp/Authentication/DemoAuthenticationDefaults.cs:6`.
 - The signer tests build keys from deterministic byte ranges and the subscription tests inject a fixed dummy key and a fake protector. Callback validator tests use synthetic rejected addresses and a reserved example domain for user-info rejection. Evidence at `tests/Incursa.Mcp.Extensions.Events.Tests/StandardWebhookSignerTests.cs:12`, `tests/Incursa.Mcp.Extensions.Events.Tests/StandardWebhookSignerTests.cs:26`, `tests/Incursa.Mcp.Extensions.Events.Tests/EventSubscriptionServiceTests.cs:57`, `tests/Incursa.Mcp.Extensions.Events.Tests/EventSubscriptionServiceTests.cs:65`, and `tests/Incursa.Mcp.Extensions.Events.Tests/CallbackEndpointValidatorTests.cs:9` and `:41`. Line references in these two bullets are to the PR #1 baseline.
-- The three JSON fixtures match excerpts from the pinned OpenAI MCP Extensions specification after accounting for the local elicitation schema substitution. The upstream license and per-file changes are recorded in [NOTICE.md](../../NOTICE.md).
+- The five JSON fixtures reproduce or adapt examples from the pinned OpenAI MCP Extensions specification. The two deep-link fixtures from PR #2 are JSON-equivalent to their upstream examples. The upstream license and per-file changes are recorded in [NOTICE.md](../../NOTICE.md).
+- The integrated diff and NuGet configuration passed the repository's credential check, and fresh redacted scans of the history and working directory found no leaks. The added discovery transcript contains synthetic demo data, and the package instructions contain generic feed configuration and credential placeholders.
+- PR #2 verifies both legacy `initialize` and modern `server/discover` over Streamable HTTP, along with the reference app's tool and resource catalog, UI resource, and mention search. PR #4 adds isolated consumer builds, package diagnostics and checksums, and prerelease consumption instructions. [Discovery evidence](../evidence/discovery.md) · [Package consumption](../private-installation.md)
 - PR #3 has committed internal task references and operator and checkout details in `docs/live-host-qualification.md`. Its evidence files contain machine-specific paths and loopback addresses. Remove internal references before landing and retain only release-relevant evidence. If the reviewed PR #3 commit or its review metadata will be publicly accessible, the owner must explicitly accept that exposure or select a publication path that keeps it private.
 
 ## Build, tests, and packages
 
-Verified from a fresh clone at `78561a1f205057247c68b5092dd61e6741bd69aa`, on Linux with .NET SDK **11.0.101**, from the `global.json` SDK family. Repository source mapping assigns all package IDs to nuget.org. The machine also listed a user-level local feed, but all 79 archives in the fresh global packages directory recorded nuget.org as their source. Restore required no private feed or credentials.
+Verified from a fresh clone at `953c1aab1c652db68a6c0d6724e140b30980b6e1` on Linux with .NET SDK **11.0.101**. Repository source mapping assigns all package IDs to NuGet.org. All 79 archives in the fresh global packages directory recorded NuGet.org as their source. Restore required no private feed or credentials.
 
 ```sh
 export PATH="$HOME/.dotnet:$PATH" DOTNET_ROOT="$HOME/.dotnet"
@@ -25,15 +28,16 @@ dotnet restore Incursa.OpenAI.Mcp.slnx
 dotnet build Incursa.OpenAI.Mcp.slnx -c Release
 dotnet test Incursa.OpenAI.Mcp.slnx -c Release
 dotnet pack Incursa.OpenAI.Mcp.slnx -c Release -o "$(mktemp -d)"
+python3 eng/check-package-consumer.py
 ```
 
-Build completed with zero warnings or errors. Tests passed **108 of 108**, with zero failed or skipped.
+Release build completed with zero warnings or errors. Tests passed **115 of 115**, with zero failed or skipped.
 
 | Test project | .NET 8 | .NET 10 |
 | --- | ---: | ---: |
-| `Incursa.OpenAI.Mcp.Extensions.Tests` | 20 | 20 |
+| `Incursa.OpenAI.Mcp.Extensions.Tests` | 22 | 22 |
 | `Incursa.Mcp.Extensions.Events.Tests` | 31 | 31 |
-| `Incursa.OpenAI.Mcp.ReferenceApp.Tests` | — | 6 |
+| `Incursa.OpenAI.Mcp.ReferenceApp.Tests` | — | 9 |
 
 Test output included a test-runner message about its artifact-directory fallback. Solution-level pack emitted a warning for the intentionally non-packable demo and produced these three packages.
 
@@ -45,13 +49,15 @@ Test output included a test-runner message about its artifact-directory fallback
 
 Each package contains .NET 8 and .NET 10 assemblies, per-package descriptions and tags, a project URL, repository type and commit, an `Apache-2.0` license expression, and the packaged `LICENSE`, `NOTICE.md`, and project-specific `README.md`. The licenses and notices match the repository copies. These are local build versions. Packaging currently uses embedded PDBs and produced zero separate symbol packages.
 
+The documented `python3 eng/check-package-consumer.py` and `python3 eng/check-package-consumer.py --packages nupkgs` commands passed, including the release procedure's options for writing evidence and requiring the exact checkout SHA. Both isolated consumers restored from the local packages and NuGet.org and built with zero warnings using .NET SDKs **8.0.428** and **10.0.405**. The checker records the license expression and rejects packages with an incorrect expression or a missing license, notice, or declared readme. NuGet.org access is required for its fresh consumer restores.
+
 ### C# file headers
 
-The 46 tracked C# files use the Apache header from the sibling Incursa project. Central package management pins StyleCop.Analyzers, the build imports `stylecop.json`, and `.editorconfig` makes the header rules SA1633–SA1641 errors. In a separate clone, removing a test header and changing the sample's copyright text failed the Release build with SA1633 and SA1636 respectively. The editor configuration retains the existing UTF-8 without BOM and LF. The named StyleCop suggestions preserve existing layout conventions, and the sample and test projects suppress the compiler-wide SA0001 because they intentionally skip XML documentation generation.
+All 48 tracked C# files use the Apache header from the sibling Incursa project, including the three files added by PR #2. Central package management pins StyleCop.Analyzers, the build imports `stylecop.json`, and `.editorconfig` makes the header rules SA1633–SA1641 errors. In the original enforcement check, removing a test header and changing the sample's copyright text failed the Release build with SA1633 and SA1636 respectively. The editor configuration retains UTF-8 without BOM and LF. The named StyleCop suggestions preserve existing layout conventions, and the sample and test projects suppress the compiler-wide SA0001 because they intentionally skip XML documentation generation.
 
 ## Dependency licenses
 
-The audit covers every `PackageVersion` in `Directory.Packages.props`. License expressions come from versioned NuGet manifests. The linked source license supplies the license for the package with missing manifest metadata. Compatibility assumes preservation of the applicable dependency license and notices if redistributing dependency binaries. [Upstream licenses and fixture attributions](../../NOTICE.md)
+The audit covers every `PackageVersion` in `Directory.Packages.props`. PRs #2 and #4 left the package pins unchanged. License expressions come from versioned NuGet manifests. The linked source license supplies the license for the package with missing manifest metadata. Compatibility assumes preservation of the applicable dependency license and notices if redistributing dependency binaries. [Upstream licenses and fixture attributions](../../NOTICE.md)
 
 | Package | Version | License | Apache-2.0 distribution |
 | --- | --- | --- | --- |
@@ -74,23 +80,22 @@ The resilience and Standard Webhooks package pins are currently unused. The Styl
 - **License and copyright** — Decided by the owner. Apache-2.0 with copyright held by Incursa.
 - **Security and conduct contacts** — Choose the security and code-of-conduct contact address or addresses and assign maintainers to receive reports. Enable and verify GitHub private vulnerability reporting before public publication. If GitHub requires public visibility first, enable and verify reporting as part of the owner-controlled visibility change before announcing or publishing packages. The supplied settings audit reports it disabled, and the read-only API recheck could not confirm availability. [GitHub private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository)
 - **Public history and PR metadata** — Decide whether the corporate author email already in history may become public. Remove internal task links from the PR #1 body and review PRs #2 and #3, including comments and links. Both additional PR bodies contain internal links. Review the committed PR #3 material described above. PR body edits affect hosting metadata independently of Git history.
-- **CI artifacts** — The supplied audit recorded three `nuget-packages` artifacts. The read-only check found ten unexpired artifacts, comprising six package artifacts, two build/test artifacts, and two pack-evidence artifacts. Decide which artifacts to retain or remove after examining their contents and reviewing run logs for public exposure.
-- **Repository settings** — The read-only check found private visibility, no protection or rulesets for `main`, and secret scanning and push protection disabled. Decide on required reviews and checks, enable scanning and push protection, and review the wiki, Actions logs, and other collaboration surfaces before making them public.
-- **Actions and release authorization** — Approve full-commit SHA pinning and a restricted Actions policy. The reviewed CI runs for pull requests and pushes to `main` with read-only contents permission and uploads package artifacts. It uses mutable action tags and the .NET 10 SDK selector while `global.json` specifies .NET 11. Approve the release version, publisher ownership and visibility separately. [GitHub Actions guidance](https://docs.github.com/en/actions/reference/security/secure-use)
+- **CI artifacts** — The supplied audit recorded three `nuget-packages` artifacts. The subsequent read-only check found ten unexpired artifacts, comprising six package artifacts, two build/test artifacts, and two pack-evidence artifacts. Recheck inventory and decide which artifacts to retain or remove after examining their contents and reviewing run logs for public exposure.
+- **Repository settings** — The prior read-only check found private visibility, no protection or rulesets for `main`, and secret scanning and push protection disabled. Decide on required reviews and checks, enable scanning and push protection, and review the wiki, Actions logs, and other collaboration surfaces before making them public.
+- **Actions and release authorization** — Approve full-commit SHA pinning and a restricted Actions policy. CI runs for pull requests and pushes to `main` with read-only contents permission and uploads packages, build/test reports, and pack evidence. PR #4 configures the SDK from `global.json`, installs the .NET 8 and 10 SDKs, and invokes the consumer checker with the checkout SHA. The existing invocation supports the Apache metadata checks. Approve the release version, publisher ownership and visibility separately. [GitHub Actions guidance](https://docs.github.com/en/actions/reference/security/secure-use)
 
 ## Deferred changes by file
 
 | File or area | Follow-up |
 | --- | --- |
-| `.github/workflows/ci.yml`, `global.json` | Align CI's SDK with the SDK policy and install the test runtimes. Pin every action to a verified full commit SHA, keep PR permissions read-only, set artifact retention, and consider dependency review and CodeQL. Review the packaging changes before touching CI. |
-| `NuGet.config`, `Directory.Build.props`, `README.md` | Reconcile packaging changes with the public restore path, Apache metadata, analyzer wiring, and status wording. Verify that private-package instructions do not become prerequisites for public consumers. |
-| `docs/private-installation.md`, `docs/release-process.md` | Document public NuGet installation and verification separately from private plugin installation and release operations. |
+| `.github/workflows/ci.yml` | Pin every action to a verified full commit SHA, keep PR permissions read-only, set artifact retention, and consider dependency review and CodeQL. Verify the checks in hosted CI after the branch is available there. |
+| `Directory.Build.props`, `docs/private-installation.md`, `docs/release-process.md` | Confirm public NuGet installation at the approved version and verify symbols and public debugger source access at publication. |
 | `samples/Incursa.OpenAI.Mcp.ReferenceApp/README.md` and `Program.cs` | Put the demo-only authentication warning near the entry instructions and authentication registration. Keep synthetic records and local examples. |
 | `docs/capability-matrix.md`, `docs/incremental-adoption.md`, `docs/upstream-references.md` | Update compatibility, upstream pins, fixture provenance references, and feature guidance once the relevant changes land. |
 | `docs/live-host-qualification.md`, `docs/evidence/live-host-qualification/*`, sample plugin manifests | Sanitize task references, operator and machine details, and temporary paths. Review callback and MCP endpoints and preserve the explicit live-host status. |
-| Discovery, elicitation, Events, packaging, and live-host qualification (PR #3) | Rebase the stacked changes after the header rules land, add the Apache header to every new C# file, and rerun build and tests. Reconcile shared file edits with the latest changes. |
+| Elicitation/MRTR, Events, and live-host qualification (PR #3) | Rebase the remaining stacked changes after the header rules land, add the Apache header to every new C# file, and rerun build and tests. Reconcile shared file edits with the latest changes. |
 
-## Re-check after concurrent PRs #2/#3 and the other branches land
+## Re-check after the remaining changes land
 
 Audit the exact integrated commit and the Git refs, PR text, artifacts, and collaboration surfaces an external reader could access. Repeat redacted secret and internal-reference scans. Inspect generated metadata, manifests, evidence, demo access controls, fixture attribution, and all added or changed direct and transitive dependency licenses. Confirm that the advertised capabilities match the tested profile, and update live-host claims only when the evidence identifies the deployed commit and client.
 
