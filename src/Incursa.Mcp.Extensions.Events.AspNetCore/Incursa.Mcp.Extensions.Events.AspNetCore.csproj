@@ -9,7 +9,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="ModelContextProtocol" />
-    <PackageReference Include="System.Text.Json" />
+    <PackageReference Include="System.Text.Json" Condition="'$(TargetFramework)' == 'net8.0'" />
     <ProjectReference Include="../Incursa.Mcp.Extensions.Events/Incursa.Mcp.Extensions.Events.csproj" />
   </ItemGroup>
   <ItemGroup>
