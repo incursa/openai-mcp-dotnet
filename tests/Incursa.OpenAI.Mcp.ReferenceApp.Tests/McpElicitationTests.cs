@@ -48,11 +48,11 @@ public sealed class McpElicitationTests(WebApplicationFactory<Program> factory, 
     [InlineData("invalid", "invalid", "invalid")]
     public async Task Modern_forms_resume_over_stateless_http(string first, string? second, string expected)
     {
-        var token = TestContext.Current.CancellationToken;
+        var cancellationToken = TestContext.Current.CancellationToken;
         using var http = factory.CreateClient();
         var wire = new WireTransport(http, output);
         var answers = new Queue<string>(second is null ? [first] : [first, second]);
-        await using var client = await ConnectAsync(wire, Modern, "both", token, (request, _) =>
+        await using var client = await ConnectAsync(wire, Modern, "both", cancellationToken, (request, _) =>
         {
             request.ShouldNotBeNull();
             request.Mode.ShouldBe("form");
@@ -62,7 +62,7 @@ public sealed class McpElicitationTests(WebApplicationFactory<Program> factory, 
         });
 
         client.SessionId.ShouldBeNull();
-        await client.CallToolAsync(Tool, cancellationToken: token);
+        await client.CallToolAsync(Tool, cancellationToken: cancellationToken);
 
         answers.ShouldBeEmpty();
         wire.ServerRequests.ShouldBeEmpty();
@@ -117,18 +117,18 @@ public sealed class McpElicitationTests(WebApplicationFactory<Program> factory, 
     [InlineData("invalid", "invalid", "invalid")]
     public async Task Legacy_forms_use_server_requests_over_a_stateful_http_session(string first, string? second, string expected)
     {
-        var token = TestContext.Current.CancellationToken;
+        var cancellationToken = TestContext.Current.CancellationToken;
         using var stateful = EnableLegacy(factory);
         using var http = stateful.CreateClient();
         var answers = new Queue<string>(second is null ? [first] : [first, second]);
         var wire = new WireTransport(http, output, () => JsonNode.Parse(AnswerJson(answers.Dequeue()))!);
-        await using var client = await ConnectAsync(wire, Legacy, "extended", token);
+        await using var client = await ConnectAsync(wire, Legacy, "extended", cancellationToken);
 
         client.SessionId.ShouldNotBeNullOrEmpty();
         var initialize = wire.Requests(RequestMethods.Initialize).Single();
         AssertJson(initialize["params"]!["capabilities"], """{"extensions":{"openai/elicitation":{"form":{}}}}""");
         wire.Result(initialize)["capabilities"]!["extensions"]![Extended].ShouldBeNull();
-        await client.CallToolAsync(Tool, cancellationToken: token);
+        await client.CallToolAsync(Tool, cancellationToken: cancellationToken);
 
         answers.ShouldBeEmpty();
         var prompts = wire.ServerRequests;
@@ -160,23 +160,23 @@ public sealed class McpElicitationTests(WebApplicationFactory<Program> factory, 
     [InlineData(Legacy, true, "core")]
     public async Task Unsupported_forms_fall_back_to_direct_tool_arguments(string version, bool stateful, string capabilities)
     {
-        var token = TestContext.Current.CancellationToken;
+        var cancellationToken = TestContext.Current.CancellationToken;
         using var configured = stateful ? EnableLegacy(factory) : null;
         using var http = (configured ?? factory).CreateClient();
         var wire = new WireTransport(http, output);
-        await using var client = await ConnectAsync(wire, version, capabilities, token);
+        await using var client = await ConnectAsync(wire, version, capabilities, cancellationToken);
 
-        await client.CallToolAsync(Tool, cancellationToken: token);
+        await client.CallToolAsync(Tool, cancellationToken: cancellationToken);
         var call = wire.Requests(RequestMethods.ToolsCall).Single();
         var fallback = wire.Result(call);
         AssertFinal(fallback, "arguments_required");
         fallback["structuredContent"]!["message"]!.GetValue<string>().ShouldContain("Supply label and copies");
 
         await client.CallToolAsync(Tool, new Dictionary<string, object?> { ["label"] = "ALPHA", ["copies"] = 2 },
-            cancellationToken: token);
+            cancellationToken: cancellationToken);
         AssertFinal(wire.Result(wire.Requests(RequestMethods.ToolsCall)[^1]), "accepted");
         await client.CallToolAsync(Tool, new Dictionary<string, object?> { ["label"] = "ALPHA" },
-            cancellationToken: token);
+            cancellationToken: cancellationToken);
         AssertFinal(wire.Result(wire.Requests(RequestMethods.ToolsCall)[^1]), "invalid");
         wire.ServerRequests.ShouldBeEmpty();
     }
@@ -184,10 +184,10 @@ public sealed class McpElicitationTests(WebApplicationFactory<Program> factory, 
     [Fact]
     public async Task Modern_forms_require_an_explicit_core_form_declaration()
     {
-        var token = TestContext.Current.CancellationToken;
+        var cancellationToken = TestContext.Current.CancellationToken;
         using var http = factory.CreateClient();
         var wire = new WireTransport(http, output);
-        await using var client = await ConnectAsync(wire, Modern, "extended", token);
+        await using var client = await ConnectAsync(wire, Modern, "extended", cancellationToken);
 
         await client.SendRequestAsync(new JsonRpcRequest
         {
@@ -200,7 +200,7 @@ public sealed class McpElicitationTests(WebApplicationFactory<Program> factory, 
                     [MetaKeys.ClientCapabilities] = new JsonObject { ["elicitation"] = new JsonObject() },
                 },
             },
-        }, token);
+        }, cancellationToken);
 
         var call = wire.Requests(RequestMethods.ToolsCall).Single();
         AssertJson(call["params"]!["_meta"]![MetaKeys.ClientCapabilities], """
