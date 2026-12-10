@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1.0.0",
+  "name": "incursa-mcp-reference",
+  "displayName": "Incursa MCP Reference",
+  "version": "0.1.0",
+  "description": "Synthetic project and task reference application for Incursa MCP libraries.",
+  "author": {
+    "name": "Incursa"
+  },
+  "mcpServers": [
+    "mcp.json"
+  ],
+  "skills": [
+    "skills/reference-projects/SKILL.md",
+    "skills/onboarding/SKILL.md"
+  ],
+  "extensions": {
+    "com.openai": {
+      "onboardingSkill": "skills/onboarding/SKILL.md"
+    }
+  }
+}

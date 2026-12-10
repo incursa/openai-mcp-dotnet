@@ -1,0 +1,26 @@
+{
+  "method": "elicitation/create",
+  "params": {
+    "mode": "form",
+    "message": "Enter a project code",
+    "requestedSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "_meta": {
+      "openai/elicitation": {
+        "requestedSchema": {
+          "type": "object",
+          "properties": {
+            "projectCode": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "projectCode"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "incursa-reference": {
+      "type": "streamable-http",
+      "url": "https://localhost:7443/mcp",
+      "authentication": {
+        "type": "oauth2"
+      }
+    }
+  }
+}

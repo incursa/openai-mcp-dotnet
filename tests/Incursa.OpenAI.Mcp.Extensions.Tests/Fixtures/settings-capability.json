@@ -1,0 +1,8 @@
+{
+  "extensions": {
+    "openai/settings": {
+      "readTool": "settings.read",
+      "updateTool": "settings.update"
+    }
+  }
+}

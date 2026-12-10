@@ -1,0 +1,10 @@
+bin/
+obj/
+artifacts/
+nupkgs/
+.vs/
+.idea/
+*.user
+*.suo
+TestResults/
+node_modules/

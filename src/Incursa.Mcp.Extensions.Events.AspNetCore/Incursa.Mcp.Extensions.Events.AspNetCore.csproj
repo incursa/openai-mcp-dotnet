@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Incursa.Mcp.Extensions.Events.AspNetCore</PackageId>
+    <Description>ASP.NET Core hosting and secure webhook delivery for MCP Events.</Description>
+    <PackageTags>mcp;events;aspnetcore;webhooks;security</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="ModelContextProtocol" />
+    <ProjectReference Include="../Incursa.Mcp.Extensions.Events/Incursa.Mcp.Extensions.Events.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>
