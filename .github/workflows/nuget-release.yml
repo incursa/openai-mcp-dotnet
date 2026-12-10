@@ -37,7 +37,7 @@ jobs:
       package_version: ${{ inputs.package_version }}
 
   publish:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
+    if: toJSON(github.event.repository.private) == 'false' && github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-latest
     environment: public-nuget-publish
