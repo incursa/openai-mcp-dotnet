@@ -13,3 +13,10 @@ These revisions define the implementation and conformance baseline. Release hist
 | OpenAI Apps SDK examples | `18cc38e78a968712c357bacdc3c79fead5bfc6b4` | Reference application patterns |
 
 The historical MCP Events design sketch is rationale only. SEP-3415 Beta is normative. OpenAI's documented ChatGPT profile remains a distinct webhook-only compatibility profile.
+
+## Discovery conformance
+
+- The discovery and catalog tests follow the server capability, entrypoint, display mode, and mention-search sections of the [pinned OpenAI extension specification](https://github.com/openai/mcp-extensions/blob/36f8b38df179144b44d157133bbc5f7c6e353ace/docs/spec.md).
+- The UI resource URI, MIME type, CSP metadata, and host context follow the [pinned MCP Apps specification](https://github.com/modelcontextprotocol/ext-apps/blob/7af9a75da720b8a81be0f9aff47b25f75e9530ad/specification/draft/apps.mdx).
+- The `deep-link-initialize.json` and `deep-link-host-context-changed.json` fixtures reproduce the host wire examples from the [pinned deep-link section](https://github.com/openai/mcp-extensions/blob/36f8b38df179144b44d157133bbc5f7c6e353ace/docs/spec.md#deep-links).
+- The integration test uses the official client and server transports from the [pinned C# SDK](https://github.com/modelcontextprotocol/csharp-sdk/tree/668a3f817e379f3b74353328ea75b9ac476c56eb). [Local discovery evidence](evidence/discovery.md)

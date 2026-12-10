@@ -1,21 +1,23 @@
 # Capability matrix
 
-This matrix states library responsibility and intended support. Live-host status is recorded in verification evidence, not inferred from protocol tests.
+The reference app registers global and thread entrypoints, UI display metadata, and composer mention search in its authenticated MCP catalog. Composer mentions are its sole OpenAI server capability, advertised in `capabilities.extensions` for MCP `2025-11-25` `initialize` and `2026-07-28` `server/discover`. [Local discovery evidence](evidence/discovery.md)
 
-| Capability | .NET server/shared | Browser/host | Compatibility note |
+Live ChatGPT installation, navigation, rendering, deep-link delivery, and the composer picker are unverified.
+
+| Capability | .NET server/shared | Reference MCP catalog | Browser/host |
 | --- | --- | --- | --- |
-| Global entrypoint | Supported metadata | Official JS bridge | Global tool accepts `{}` |
-| Thread panel | Supported metadata | Official JS bridge | Thread tool accepts `{}` |
-| File entrypoint | Supported metadata/contracts | Host opens opaque file URI | Desktop host support varies |
-| Inline/fullscreen display | Supported resource metadata | Host rendering | Entrypoints open fullscreen |
-| Deep links | Typed registration/context | Host navigation | Android support varies |
-| Settings | Capability and typed tool contracts | Host settings UI | Server persists values |
-| Onboarding | Manifest contract/example | Host executes packaged skill | No runtime C# handler |
-| Composer mentions | Capability/search contracts | Host composer UI | Search tool must be read-only and app-visible |
-| Extended forms | MRTR and legacy helpers | Host elicitation UI | MRTR requires core and OpenAI form capabilities |
-| Model context | Shared DTO/example only | Browser method | Replaces prior app-instance context |
-| Message initiation | Shared DTO/example only | Browser method | Supports send and editable draft |
-| File resources/write | Metadata and safe URI contracts | Host-intercepted methods | ETag semantics are host-mediated |
-| WebMCP | Documentation/example only | Browser `document.modelContext` | Desktop-only; no C# browser port |
-| Events webhook | Supported | Host callback receiver | SEP-3415 and OpenAI profiles explicit |
-| Events poll/stream | Not advertised | Not implemented | Follow-up after stable SDK transport hooks |
+| Global entrypoint | Tool registration | `tools/list` metadata and callable with `{}` | Global navigation |
+| Thread entrypoint | Tool registration | `tools/list` metadata and callable with `{}` | Thread content tab |
+| File entrypoint | Metadata and contracts | Absent | Host opens opaque file URI |
+| Inline/fullscreen display | Resource metadata | UI content advertises both modes and prefers inline | Host renders entrypoints fullscreen under the pinned contract |
+| Deep links | Desktop and mobile URI helpers, host-state DTO | Links target the registered global tool | Official bridge receives host context and the reference view filters projects |
+| Composer mentions | Capability and tool registration | App-visible, read-only search returns tenant-scoped resource links | Composer picker |
+| Settings | Capability and typed tool contracts | Absent | Host settings UI |
+| Onboarding | Manifest example | Packaged skill declared in the manifest | Host executes the skill |
+| Extended forms | MRTR and legacy helpers | Absent | MRTR requires core and OpenAI form capabilities |
+| Model context | Shared DTO | Absent | Browser method |
+| Message initiation | Shared DTO | Absent | Browser method |
+| File resources/write | Metadata and URI contracts | Absent | Host-mediated ETags and writes |
+| WebMCP | Documentation | Absent | Browser `document.modelContext` |
+| Events webhook | Vendor-neutral webhook services and explicit profiles | Absent | Callback receiver |
+| Events poll/stream | Unimplemented | Absent | — |
