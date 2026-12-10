@@ -1,8 +1,8 @@
 # Live-host qualification
 
-This pass qualifies the [PR #1](https://github.com/incursa/openai-mcp-dotnet/pull/1) reference app at `ad3b2c2` offline and establishes the evidence format for [ClickUp task 1k5t0e2339w](https://app.clickup.com/t/1k5t0e2339w). Live ChatGPT, Secure MCP Tunnel, and authorized private host access were unavailable. Every live check is **NOT VERIFIED**.
+This pass qualifies the [PR #1](https://github.com/incursa/openai-mcp-dotnet/pull/1) reference app at `ad3b2c2` offline and establishes the evidence format for live-host qualification. Live ChatGPT, Secure MCP Tunnel, and authorized private host access were unavailable. Every live check is **NOT VERIFIED**.
 
-Run full live qualification against the feature branches built in parallel and record the exact deployed commit for each feature. See [discovery 1k5t0e2337y](https://app.clickup.com/t/1k5t0e2337y), [elicitation 1k5t0e2338u](https://app.clickup.com/t/1k5t0e2338u), and [events 1k5t0e23399](https://app.clickup.com/t/1k5t0e23399). This task may duplicate the [older qualification task 1k5t0e21xh8](https://app.clickup.com/t/1k5t0e21xh8).
+Run full live qualification against the integrated discovery, elicitation, and events features and record the exact deployed commit for each feature. See the local evidence for [discovery](evidence/discovery.md), [elicitation](evidence/elicitation.md), and [events](evidence/events-webhooks.md).
 
 ## Run metadata
 
@@ -19,7 +19,6 @@ Run full live qualification against the feature branches built in parallel and r
 | Live host and client name/version | NOT VERIFIED |
 | Secure MCP Tunnel endpoint | |
 | Date and time | 2026-12-09 22:07:42–22:08:45 MST (UTC−07:00, America/Denver) |
-| Operator | Codex (local shell user `box`) |
 
 ## Qualification checklist
 
@@ -64,7 +63,7 @@ The removed descriptor expressed `oauth2` intent. Confirm how the authorized pri
 
 ## CI package restore
 
-The scratch console project restored all three version `1.0.0` packages from `/workspace/lhq-ci/pkgs` using an empty global-packages directory and a second local source for cached third-party dependencies. NuGet's source records and the restored archives' bytes matched the CI packages. [Restore log and archive inventories](evidence/live-host-qualification/package-restore.txt)
+The scratch console project restored all three version `1.0.0` packages from `<scratch>/lhq-ci/pkgs` using an empty global-packages directory and a second local source for cached third-party dependencies. NuGet's source records and the restored archives' bytes matched the CI packages. [Restore log and archive inventories](evidence/live-host-qualification/package-restore.txt)
 
 | Package ID | Version | SHA-256 | Nuspec repository commit |
 | --- | --- | --- | --- |

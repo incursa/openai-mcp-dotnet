@@ -27,14 +27,6 @@ async function load() {
     node.append(name, badge);
     return node;
   }));
-
-  // In ChatGPT/desktop the official MCP Apps bridge supplies host context.
-  // OpenAI-specific app APIs stay in JavaScript; the .NET server publishes only wire metadata.
-  if (globalThis.openai?.setModelContext) {
-    globalThis.openai.setModelContext({
-      content: [{ type: "text", text: `Viewing ${snapshot.projects.length} synthetic projects.` }],
-    });
-  }
 }
 
 load().catch(error => { status.textContent = error.message; });

@@ -1,3 +1,17 @@
+// Copyright (c) Incursa
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -30,15 +44,10 @@ public sealed class ReferenceAppTests : IClassFixture<WebApplicationFactory<Prog
     }
 
     [Fact]
-    public async Task Extension_metadata_advertises_only_demonstrated_capabilities()
+    public async Task Extension_metadata_is_served_through_mcp_only()
     {
         HttpResponseMessage response = await client.GetAsync("/extension-metadata", TestContext.Current.CancellationToken);
-        response.EnsureSuccessStatusCode();
-        string body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        body.ShouldContain("openai/ui");
-        body.ShouldContain("openai/settings");
-        body.ShouldContain("openai/mentions");
-        body.ShouldContain("ui://incursa-reference/index.html");
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]

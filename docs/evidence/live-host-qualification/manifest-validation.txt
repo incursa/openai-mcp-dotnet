@@ -7,13 +7,13 @@ Schema hashes (published files, pinned upstream copies, and supplied copies matc
 
 Before changes (HEAD ad3b2c2d1ee724795d4eb6e2d6d1d780683a43d1)
 
-$ uvx --from check-jsonschema check-jsonschema --verbose --schemafile /workspace/lhq-schemas/verified.kWnIdVb1/plugin.schema.json samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/plugin.json
+$ uvx --from check-jsonschema check-jsonschema --verbose --schemafile <schema-dir>/plugin.schema.json samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/plugin.json
 Schema validation errors were encountered.
   samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/plugin.json::$: '$schema' is a required property
   samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/plugin.json::$: Additional properties are not allowed ('displayName', 'mcpServers', 'schemaVersion', 'skills' were unexpected)
 Exit status: 1
 
-$ uvx --from check-jsonschema check-jsonschema --verbose --schemafile /workspace/lhq-schemas/verified.kWnIdVb1/mcp.schema.json samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/mcp.json
+$ uvx --from check-jsonschema check-jsonschema --verbose --schemafile <schema-dir>/mcp.schema.json samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/mcp.json
 Schema validation errors were encountered.
   samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/mcp.json::$.mcpServers['incursa-reference']: {'type': 'streamable-http', 'url': 'https://localhost:7443/mcp', 'authentication': {'type': 'oauth2'}} is not valid under any of the given schemas
   Underlying errors caused this.
@@ -35,11 +35,11 @@ Exit status: 1
 After changes (working tree)
 2026-12-09T22:08:07-07:00
 
-$ uvx --from check-jsonschema check-jsonschema --verbose --schemafile /workspace/lhq-schemas/verified.kWnIdVb1/plugin.schema.json samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/plugin.json
+$ uvx --from check-jsonschema check-jsonschema --verbose --schemafile <schema-dir>/plugin.schema.json samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/plugin.json
 ok -- validation done
 Exit status: 0
 
-$ uvx --from check-jsonschema check-jsonschema --verbose --schemafile /workspace/lhq-schemas/verified.kWnIdVb1/mcp.schema.json samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/mcp.json
+$ uvx --from check-jsonschema check-jsonschema --verbose --schemafile <schema-dir>/mcp.schema.json samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/mcp.json
 ok -- validation done
 Exit status: 0
 
@@ -50,9 +50,9 @@ samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/skills/reference-projects/SKILL.m
 samples/Incursa.OpenAI.Mcp.ReferenceApp/plugin/skills/onboarding/SKILL.md
 
 OpenAI server-level extension placement probe (scratch copy, OAuth type only)
-$ uvx --from check-jsonschema check-jsonschema --verbose --schemafile /workspace/lhq-schemas/verified.kWnIdVb1/mcp.schema.json /workspace/lhq-schemas/verified.kWnIdVb1/mcp-openai-auth-probe.json
+$ uvx --from check-jsonschema check-jsonschema --verbose --schemafile <schema-dir>/mcp.schema.json <schema-dir>/mcp-openai-auth-probe.json
 Schema validation errors were encountered.
-  /workspace/lhq-schemas/verified.kWnIdVb1/mcp-openai-auth-probe.json::$.mcpServers['incursa-reference']: {'type': 'streamable-http', 'url': 'https://localhost:7443/mcp', 'extensions': {'com.openai': {'auth': {'type': 'oauth'}}}} is not valid under any of the given schemas
+  <schema-dir>/mcp-openai-auth-probe.json::$.mcpServers['incursa-reference']: {'type': 'streamable-http', 'url': 'https://localhost:7443/mcp', 'extensions': {'com.openai': {'auth': {'type': 'oauth'}}}} is not valid under any of the given schemas
   Underlying errors caused this.
 
   Best Match:

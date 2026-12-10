@@ -1,3 +1,17 @@
+// Copyright (c) Incursa
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -116,34 +130,19 @@ public static class OpenAiClientCapabilityReader
     /// <summary>Returns true only when both core form elicitation and OpenAI form extensions are present.</summary>
     public static bool SupportsModernFormElicitation(JsonObject? clientCapabilities)
     {
-        if (clientCapabilities is null)
-        {
-            return false;
-        }
-
-        return HasObject(clientCapabilities, "elicitation", "form")
-            && HasObject(clientCapabilities, "extensions", OpenAiMcpConstants.ElicitationCapability, "form");
+        return clientCapabilities?["elicitation"] is JsonObject elicitation
+            && elicitation["form"] is JsonObject
+            && clientCapabilities["extensions"] is JsonObject extensions
+            && HasExtendedForm(extensions[OpenAiMcpConstants.ElicitationCapability]);
     }
+
+    internal static bool HasExtendedForm(JsonNode? extension) =>
+        extension is JsonObject settings && settings["form"] is JsonObject;
 
     public static bool SupportsExtension(JsonObject? clientCapabilities, string extensionName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(extensionName);
         return clientCapabilities?["extensions"] is JsonObject extensions
             && extensions[extensionName] is JsonObject;
-    }
-
-    private static bool HasObject(JsonObject root, params string[] path)
-    {
-        JsonNode? node = root;
-        foreach (var segment in path)
-        {
-            node = (node as JsonObject)?[segment];
-            if (node is null)
-            {
-                return false;
-            }
-        }
-
-        return node is JsonObject;
     }
 }

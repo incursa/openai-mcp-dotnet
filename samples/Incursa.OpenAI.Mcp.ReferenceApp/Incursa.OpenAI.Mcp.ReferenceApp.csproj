@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <Content Update="plugin\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="McpApp.html" />
   </ItemGroup>
 </Project>
