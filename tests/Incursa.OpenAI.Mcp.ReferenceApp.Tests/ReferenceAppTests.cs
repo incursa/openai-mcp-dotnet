@@ -44,15 +44,10 @@ public sealed class ReferenceAppTests : IClassFixture<WebApplicationFactory<Prog
     }
 
     [Fact]
-    public async Task Extension_metadata_advertises_only_demonstrated_capabilities()
+    public async Task Extension_metadata_is_served_through_mcp_only()
     {
         HttpResponseMessage response = await client.GetAsync("/extension-metadata", TestContext.Current.CancellationToken);
-        response.EnsureSuccessStatusCode();
-        string body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        body.ShouldContain("openai/ui");
-        body.ShouldContain("openai/settings");
-        body.ShouldContain("openai/mentions");
-        body.ShouldContain("ui://incursa-reference/index.html");
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]

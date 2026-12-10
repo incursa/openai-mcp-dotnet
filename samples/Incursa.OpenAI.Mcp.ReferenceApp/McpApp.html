@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reference projects</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color-scheme: light dark; margin: 1rem; }
+    li { padding-block: 0.25rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Reference projects</h1>
+    <p id="status" role="status">Loading synthetic projects…</p>
+    <ul id="projects"></ul>
+  </main>
+  <script type="module">
+    import { App } from "https://esm.sh/@modelcontextprotocol/ext-apps@2.0.4?bundle";
+    import { OpenAIExtensions } from "https://esm.sh/@openai/mcp-extensions@0.2.1/app?bundle";
+
+    const app = new App({ name: "reference-projects", version: "0.1.0" }, {
+      availableDisplayModes: ["inline", "fullscreen"],
+    });
+    const extensions = new OpenAIExtensions(app);
+    const status = document.querySelector("#status");
+    const list = document.querySelector("#projects");
+    let projects;
+
+    function render() {
+      if (!projects) return;
+
+      const url = extensions.deepLink.getCurrent()?.url ?? "/";
+      const route = "/projects?";
+      const term = url.startsWith(route) ? new URLSearchParams(url.slice(route.length)).get("q")?.toLowerCase() : null;
+      const visible = term ? projects.filter(project => project.name.toLowerCase().includes(term)) : projects;
+      status.textContent = visible.length ? `${visible.length} synthetic projects` : "No matching projects.";
+      list.replaceChildren(...visible.map(project => {
+        const item = document.createElement("li");
+        item.textContent = `${project.name} (${project.status})`;
+        return item;
+      }));
+    }
+
+    app.ontoolresult = result => {
+      projects = result.structuredContent?.projects ?? [];
+      render();
+    };
+    app.onhostcontextchanged = render;
+    app.connect().then(render).catch(() => { status.textContent = "Unable to connect to the host."; });
+  </script>
+</body>
+</html>

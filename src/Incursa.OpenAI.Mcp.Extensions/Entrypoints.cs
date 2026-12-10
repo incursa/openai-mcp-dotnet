@@ -13,6 +13,7 @@
 // limitations under the License.
 
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace Incursa.OpenAI.Mcp.Extensions;
 
@@ -141,6 +142,7 @@ public sealed record OpenAiFileEntryPoint : OpenAiEntryPoint
 
 public sealed record OpenAiDeepLinkState(string Url)
 {
+    [JsonPropertyName("url")]
     public string Url { get; } = Validate(Url);
 
     private static string Validate(string value)

@@ -10,7 +10,9 @@ The libraries extend the official [Model Context Protocol C# SDK](https://github
 - `Incursa.Mcp.Extensions.Events` — vendor-neutral event definitions, subscription contracts, profiles, identities, cursors, and storage abstractions.
 - `Incursa.Mcp.Extensions.Events.AspNetCore` — ASP.NET Core registration, secure webhook subscription and delivery, authorization, retry policy, and observability.
 
-The sample under `samples/Incursa.OpenAI.Mcp.ReferenceApp` demonstrates incremental adoption with synthetic business records. It is not an ERP implementation.
+The reference app exposes a callable global and thread entrypoint, its UI resource, and read-only composer mentions through the authenticated `/mcp` catalog. Live ChatGPT behavior is unverified. [Reference app](samples/Incursa.OpenAI.Mcp.ReferenceApp/README.md) · [Capability matrix](docs/capability-matrix.md) · [Local discovery evidence](docs/evidence/discovery.md)
+
+See [private installation](docs/private-installation.md) for package pinning, CI artifact downloads, and private feed setup, and [the proposed release process](docs/release-process.md) for release review.
 
 ## Build and test
 
@@ -21,6 +23,8 @@ dotnet test Incursa.OpenAI.Mcp.slnx -c Release --no-build
 dotnet pack Incursa.OpenAI.Mcp.slnx -c Release --no-build -o nupkgs
 ```
 
+With the .NET 8 and 10 SDKs installed alongside the repository SDK, run `python3 eng/check-package-consumer.py --packages nupkgs` to verify clean restores and builds of the packed packages on both frameworks.
+
 ## Design boundaries
 
 - Vendor-neutral Events packages never depend on OpenAI extension packages.
@@ -30,7 +34,7 @@ dotnet pack Incursa.OpenAI.Mcp.slnx -c Release --no-build -o nupkgs
 - Browser-only host methods stay in the official JavaScript SDKs.
 - Host qualification is recorded separately from protocol conformance.
 
-Start with [architecture](docs/architecture.md), [incremental adoption](docs/incremental-adoption.md), and [private installation](docs/private-installation.md).
+Start with [architecture](docs/architecture.md) and [incremental adoption](docs/incremental-adoption.md).
 
 ## Status and limitations
 

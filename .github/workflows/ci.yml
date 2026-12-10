@@ -8,19 +8,63 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
+env:
+  ARTIFACT_SUFFIX: ${{ github.run_attempt > 1 && format('-attempt-{0}', github.run_attempt) || '' }}
+
 jobs:
   build-test-pack:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check for NuGet credentials
+        env:
+          DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 eng/check-nuget-credentials.py --base "$DIFF_BASE"
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
-      - run: dotnet restore Incursa.OpenAI.Mcp.slnx
-      - run: dotnet build Incursa.OpenAI.Mcp.slnx -c Release --no-restore
-      - run: dotnet test Incursa.OpenAI.Mcp.slnx -c Release --no-build
-      - run: dotnet pack Incursa.OpenAI.Mcp.slnx -c Release --no-build -o nupkgs
+          global-json-file: global.json
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: dotnet restore Incursa.OpenAI.Mcp.slnx --configfile NuGet.config --verbosity minimal
+      - name: Build
+        id: build
+        run: |
+          mkdir -p artifacts/build-test
+          dotnet --version | tee artifacts/build-test/sdk-version.txt
+          dotnet build Incursa.OpenAI.Mcp.slnx -c Release --no-restore --verbosity minimal 2>&1 | tee artifacts/build-test/build.log
+      - name: Test
+        run: >-
+          dotnet test Incursa.OpenAI.Mcp.slnx -c Release --no-build --verbosity minimal
+          --logger trx --results-directory artifacts/build-test/test-results
+      - name: Pack
+        id: pack
+        run: dotnet pack Incursa.OpenAI.Mcp.slnx -c Release --no-build -o nupkgs --verbosity minimal
+      - name: Verify packed packages in clean consumers
+        run: >-
+          python3 eng/check-package-consumer.py --packages nupkgs
+          --evidence artifacts/pack-evidence --expected-commit "$GITHUB_SHA"
       - uses: actions/upload-artifact@v4
         with:
-          name: nuget-packages
+          name: nuget-packages${{ env.ARTIFACT_SUFFIX }}
           path: nupkgs/*.nupkg
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') }}
+        with:
+          name: build-test${{ env.ARTIFACT_SUFFIX }}
+          path: artifacts/build-test/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
+        with:
+          name: pack-evidence${{ env.ARTIFACT_SUFFIX }}
+          path: artifacts/pack-evidence/
+          if-no-files-found: error

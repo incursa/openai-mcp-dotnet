@@ -18,6 +18,9 @@ namespace Incursa.OpenAI.Mcp.ReferenceApp;
 
 public sealed class ReferenceStore
 {
+    private const string ProjectResourcePrefix = "incursa-reference://project/";
+    internal const string ProjectResourceTemplate = ProjectResourcePrefix + "{projectId}";
+
     private readonly Lock gate = new();
     private readonly List<CustomerRecord> customers =
     [
@@ -83,7 +86,7 @@ public sealed class ReferenceStore
             IReadOnlyList<MentionResult> results = projects
                 .Where(item => item.TenantId == tenant && item.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
                 .Take(10)
-                .Select(item => new MentionResult(item.Id, "project", item.Name, $"incursa-reference://project/{Uri.EscapeDataString(item.Id)}"))
+                .Select(item => new MentionResult(item.Id, "project", item.Name, ProjectResourcePrefix + Uri.EscapeDataString(item.Id)))
                 .ToArray();
             return Task.FromResult(results);
         }
