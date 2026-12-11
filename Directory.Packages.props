@@ -3,6 +3,9 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
+    <PackageVersion Include="Incursa.Mcp.Extensions.Events" Version="[1.0.0]" />
+    <PackageVersion Include="Incursa.Mcp.Extensions.Events.AspNetCore" Version="[1.0.0]" />
+    <PackageVersion Include="Incursa.OpenAI.Mcp.Extensions" Version="[1.0.0]" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.0.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />

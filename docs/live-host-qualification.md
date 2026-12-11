@@ -1,8 +1,19 @@
 # Live-host qualification
 
-This pass qualifies the [PR #1](https://github.com/incursa/openai-mcp-dotnet/pull/1) reference app at `ad3b2c2` offline and establishes the evidence format for live-host qualification. Live ChatGPT, Secure MCP Tunnel, and authorized private host access were unavailable. Every live check is **NOT VERIFIED**.
+The [reference app smoke check](../samples/Incursa.OpenAI.Mcp.ReferenceApp/README.md#run-the-checks) exercises released packages and loopback MCP. Host compatibility is a separate result.
 
-Run full live qualification against the integrated discovery, elicitation, and events features and record the exact deployed commit for each feature. See the local evidence for [discovery](evidence/discovery.md), [elicitation](evidence/elicitation.md), and [events](evidence/events-webhooks.md).
+## Manual release gate for a target host
+
+Use this optional gate when a release intends to claim compatibility with a specific host surface. Use an existing authorized installation and a temporary instance with synthetic data. Choose an authenticated HTTPS or Secure MCP Tunnel setup already available for that host. Keep the demo header authentication on loopback. If authorized access is unavailable, record `NOT VERIFIED` for that surface. [Private installation guide](private-installation.md)
+
+1. Run the local smoke check and record the deployed commit, package and SDK versions, host client version, platform, and surface. Refresh the host's catalog after installing the matching plugin manifest.
+2. Verify the negotiated protocol and that the host discovers the tools and UI resource. Open the entrypoint on the intended surface, then search for `store` in the composer and select the result. Check whether the host consumes the same URI that `resources/read` resolves for the synthetic project.
+3. If the intended surface supports extended elicitation, call `reference_collect_details` with empty arguments. Record the client form capabilities, whether the native form rendered, and whether submitting `ALPHA` and `2` completed the tool call. Verify the MRTR continuation on modern connections. Record a native resource picker separately if it was exercised, including which selection modes appeared and what URI was returned. The sample's label-and-count form verifies basic form behavior only.
+4. With a client that omits the required form capabilities, verify `arguments_required` and a successful retry with direct tool arguments. Record the observed results for the release's intended surface. Keep raw traces, host URLs, account or tenant values, and credentials out of the repository. When several compatibility changes were tested together, record the combined result and leave individual causes open.
+
+## PR #3 offline baseline
+
+[PR #3](https://github.com/incursa/openai-mcp-dotnet/pull/3) recorded offline checks of the [PR #1](https://github.com/incursa/openai-mcp-dotnet/pull/1) reference app at `ad3b2c2`, including Agent Plugins manifest corrections. Live ChatGPT, Secure MCP Tunnel, and authorized private host access were unavailable. The historical checklist below preserves those results. See the integrated app's local evidence for [discovery](evidence/discovery.md), [elicitation](evidence/elicitation.md), and [events](evidence/events-webhooks.md).
 
 ## Run metadata
 

@@ -10,9 +10,14 @@
     <PackageReference Include="ModelContextProtocol.AspNetCore" />
     <PackageReference Include="ModelContextProtocol.Extensions.Apps" />
   </ItemGroup>
-  <ItemGroup>
+  <ItemGroup Condition="'$(UseReleasedMcpPackages)' != 'true'">
     <ProjectReference Include="..\..\src\Incursa.OpenAI.Mcp.Extensions\Incursa.OpenAI.Mcp.Extensions.csproj" />
     <ProjectReference Include="..\..\src\Incursa.Mcp.Extensions.Events.AspNetCore\Incursa.Mcp.Extensions.Events.AspNetCore.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UseReleasedMcpPackages)' == 'true'">
+    <PackageReference Include="Incursa.Mcp.Extensions.Events" />
+    <PackageReference Include="Incursa.Mcp.Extensions.Events.AspNetCore" />
+    <PackageReference Include="Incursa.OpenAI.Mcp.Extensions" />
   </ItemGroup>
   <ItemGroup>
     <Content Update="plugin\**\*" CopyToOutputDirectory="PreserveNewest" />
