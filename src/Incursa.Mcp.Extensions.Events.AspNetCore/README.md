@@ -39,3 +39,5 @@ Register service replacements as singletons before `WithMcpEventWebhooks`. To re
 HTTP failures retain their status class. Redirects (Http3xx) are never followed. Only 425 and 429 among Http4xx, and all Http5xx responses, are retryable. Retry-After applies to those retries.
 
 Both direct delivery overloads require an ordinal, case-sensitive match between subscription and envelope event names. EventNameMismatch is permanent and occurs before callback lookup or signing.
+
+Both registration methods validate options on first resolution. MaximumPayloadBytes and MaximumDeliveryAttempts must be positive. MaximumSubscriptionTtl, MaximumDeliveryAge and ChallengeTtl must be positive durations that can be added to the current UTC time. CallbackTimeout accepts 1 through 2,147,483,647 milliseconds, inclusive.
