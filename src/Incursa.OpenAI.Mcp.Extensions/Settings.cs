@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
@@ -208,10 +209,31 @@ public static class OpenAiSettingsSchema
             throw new ArgumentOutOfRangeException(nameof(property), "String length bounds are invalid.");
         }
 
+        if (type is "number" or "integer" &&
+            property["minimum"] is JsonValue minimum &&
+            property["maximum"] is JsonValue maximum &&
+            GetNumericBound(minimum) > GetNumericBound(maximum))
+        {
+            throw new ArgumentOutOfRangeException(nameof(property), "Numeric bounds are invalid.");
+        }
+
         var multipleOf = property["multipleOf"]?.GetValue<decimal>();
         if (multipleOf <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(property), "multipleOf must be positive.");
         }
+    }
+
+    private static decimal? GetNumericBound(JsonValue value)
+    {
+        if (value.TryGetValue<decimal>(out var bound))
+        {
+            return bound;
+        }
+
+        // CreateObject also accepts properties constructed with other numeric types.
+        return value.GetValueKind() == JsonValueKind.Number && JsonSerializer.SerializeToElement(value).TryGetDecimal(out bound)
+            ? bound
+            : null;
     }
 }

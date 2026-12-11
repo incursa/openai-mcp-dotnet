@@ -84,6 +84,53 @@ public sealed class ContractValidationTests
         JsonNode.DeepEquals(actual, expected).ShouldBeTrue($"Received {actual}.");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SettingsSchemasRejectInvertedNumericBounds(bool integer)
+    {
+        var exception = Should.Throw<ArgumentOutOfRangeException>(() =>
+            OpenAiSettingsSchema.Number("Limit", integer, minimum: 2, maximum: 1));
+
+        exception.ParamName.ShouldBe("property");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SettingsSchemasPreserveEqualNumericBounds(bool integer)
+    {
+        var property = OpenAiSettingsSchema.Number("Limit", integer, minimum: 2, maximum: 2);
+
+        property["minimum"]!.GetValue<decimal>().ShouldBe(2m);
+        property["maximum"]!.GetValue<decimal>().ShouldBe(2m);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SettingsSchemasAllowEitherNumericBoundToBeOmitted(bool integer)
+    {
+        var lowerBounded = OpenAiSettingsSchema.Number("Limit", integer, minimum: 1);
+        var upperBounded = OpenAiSettingsSchema.Number("Limit", integer, maximum: -1);
+
+        lowerBounded["minimum"]!.GetValue<decimal>().ShouldBe(1m);
+        lowerBounded.ContainsKey("maximum").ShouldBeFalse();
+        upperBounded.ContainsKey("minimum").ShouldBeFalse();
+        upperBounded["maximum"]!.GetValue<decimal>().ShouldBe(-1m);
+    }
+
+    [Fact]
+    public void SettingsSchemasValidateManuallyConstructedIntegerBounds()
+    {
+        var property = new JsonObject { ["type"] = "integer", ["title"] = "Count", ["minimum"] = 1, ["maximum"] = 2 };
+        var properties = new Dictionary<string, JsonObject> { ["count"] = property };
+
+        Should.NotThrow(() => OpenAiSettingsSchema.CreateObject(properties));
+        property["minimum"] = 3;
+        Should.Throw<ArgumentOutOfRangeException>(() => OpenAiSettingsSchema.CreateObject(properties));
+    }
+
     [Fact]
     public void SettingsUpdatesAcceptConstructedAndParsedScalars()
     {
