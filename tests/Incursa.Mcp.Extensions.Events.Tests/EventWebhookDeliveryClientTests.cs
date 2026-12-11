@@ -136,6 +136,60 @@ public sealed class EventWebhookDeliveryClientTests
         calls.ShouldBe(2);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Validation_observes_attempt_timeout_and_caller_cancellation(bool cancel)
+    {
+        using var caller = new CancellationTokenSource();
+        var validator = new SlowValidator(Timeout.InfiniteTimeSpan);
+        var options = new McpEventOptions { CallbackTimeout = TimeSpan.FromMilliseconds(cancel ? 10000 : 100) };
+        var client = CreateClient(new TestClock(), validator, options: options);
+        var pending = client.DeliverAsync(CreateSubscription(true, Now.AddHours(1)), Envelope, caller.Token).AsTask();
+        if (cancel)
+        {
+            caller.Cancel();
+            await Should.ThrowAsync<OperationCanceledException>(() => pending);
+        }
+        else
+        {
+            (await pending.WaitAsync(TimeSpan.FromSeconds(5))).ShouldBe(new EventDeliveryResult(false, true, EventDeliveryFailureKind.Timeout));
+        }
+
+        validator.Token.IsCancellationRequested.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Response_wait_uses_the_remaining_validation_budget()
+    {
+        var received = false;
+        await using var app = await ListenAsync(async context =>
+        {
+            received = true;
+            await Task.Delay(Timeout.InfiniteTimeSpan, context.RequestAborted);
+        });
+        var subscription = CreateSubscription(true, Now.AddHours(1)) with { CallbackUrl = new Uri(app.Urls.Single()) };
+        var validator = new SlowValidator(TimeSpan.FromMilliseconds(200));
+        var options = new McpEventOptions { CallbackTimeout = TimeSpan.FromSeconds(2) };
+        var client = CreateClient(new TestClock(), validator, new SigningProtector(), options);
+        var result = await client.DeliverAsync(subscription, Envelope, TestContext.Current.CancellationToken);
+        result.ShouldBe(new EventDeliveryResult(false, true, EventDeliveryFailureKind.Timeout));
+        received.ShouldBeTrue();
+        validator.Token.IsCancellationRequested.ShouldBeTrue();
+    }
+
+    private sealed class SlowValidator(TimeSpan delay) : ICallbackEndpointValidator
+    {
+        public CancellationToken Token { get; private set; }
+
+        public async ValueTask<ValidatedCallbackEndpoint> ValidateAsync(Uri callbackUrl, CancellationToken cancellationToken = default)
+        {
+            Token = cancellationToken;
+            await Task.Delay(delay, cancellationToken);
+            return new ValidatedCallbackEndpoint(callbackUrl, IPAddress.Loopback);
+        }
+    }
+
     private static async Task<WebApplication> ListenAsync(RequestDelegate handler)
     {
         var builder = WebApplication.CreateSlimBuilder();
@@ -168,14 +222,14 @@ public sealed class EventWebhookDeliveryClientTests
             WebhookActivationId = verified ? Guid.NewGuid() : null,
         };
 
-    private static EventWebhookDeliveryClient CreateClient(IEventClock clock, ICallbackEndpointValidator validator, IEventSecretProtector? protector = null) =>
+    private static EventWebhookDeliveryClient CreateClient(IEventClock clock, ICallbackEndpointValidator validator, IEventSecretProtector? protector = null, McpEventOptions? options = null) =>
         new(
             validator,
             new TestAuthorization(),
             protector ?? new TestProtector(),
             clock,
             new StandardWebhookSigner(),
-            Options.Create(new McpEventOptions()),
+            Options.Create(options ?? new McpEventOptions()),
             NullLogger<EventWebhookDeliveryClient>.Instance);
 
     private sealed class TestClock : IEventClock

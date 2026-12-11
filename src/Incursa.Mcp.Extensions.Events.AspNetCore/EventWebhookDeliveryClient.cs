@@ -108,17 +108,21 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
                 return new(false, false, EventDeliveryFailureKind.PayloadTooLarge, (int)HttpStatusCode.RequestEntityTooLarge);
             }
 
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            budget.CancelAfter(options.CallbackTimeout);
             ValidatedCallbackEndpoint endpoint;
             try
             {
-                endpoint = await endpointValidator.ValidateAsync(subscription.CallbackUrl, cancellationToken).ConfigureAwait(false);
+                endpoint = await endpointValidator.ValidateAsync(subscription.CallbackUrl, budget.Token).ConfigureAwait(false);
             }
             catch (CallbackEndpointException)
             {
+                budget.Token.ThrowIfCancellationRequested();
                 return new(false, false, EventDeliveryFailureKind.CallbackRejected);
             }
 
             // Authorization and callback validation can outlast the subscription.
+            budget.Token.ThrowIfCancellationRequested();
             var now = clock.UtcNow;
             if (subscription.ExpiresAt <= now)
             {
@@ -131,8 +135,9 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
                 secrets.Add(secretProtector.Unprotect(subscription.PreviousProtectedSecret));
             }
 
+            budget.Token.ThrowIfCancellationRequested();
             var headers = signer.Sign(messageId, now, body, secrets.ToArray());
-            using var client = PinnedWebhookHttpClient.Create(endpoint, options.CallbackTimeout);
+            using var client = PinnedWebhookHttpClient.Create(endpoint, Timeout.InfiniteTimeSpan);
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint.Uri)
             {
                 Content = new ByteArrayContent(body),
@@ -143,7 +148,7 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
             request.Headers.TryAddWithoutValidation("webhook-signature", headers.Signature);
             request.Headers.TryAddWithoutValidation(EventProtocolConstants.SubscriptionIdHeader, subscription.Id);
 
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token).ConfigureAwait(false);
             var status = (int)response.StatusCode;
             if (status is >= 200 and < 300)
             {
