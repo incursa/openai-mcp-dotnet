@@ -46,6 +46,7 @@ public sealed class McpDiscoveryTests(WebApplicationFactory<Program> factory, IT
         client.NegotiatedProtocolVersion.ShouldBe(version);
         var discovery = wire.Last(discoveryMethod);
         var capabilities = discovery.Result["capabilities"]!;
+        OpenAiProtocolProfile.GetInitializePlacement(version).ShouldBe(OpenAiCapabilityPlacement.Extensions);
         AssertJson(capabilities["extensions"], """
             {"io.modelcontextprotocol/events":{},"openai/mentions":{"searchTool":"reference_search_mentions"}}
             """);

@@ -45,7 +45,7 @@ public static class OpenAiProtocolProfile
 
     /// <summary>Returns the preferred initialize capability location for a negotiated revision.</summary>
     public static OpenAiCapabilityPlacement GetInitializePlacement(string? negotiatedProtocolVersion) =>
-        SupportsModernExtensions(negotiatedProtocolVersion)
+        negotiatedProtocolVersion == "2025-11-25" || SupportsModernExtensions(negotiatedProtocolVersion)
             ? OpenAiCapabilityPlacement.Extensions
             : OpenAiCapabilityPlacement.Experimental;
 }
