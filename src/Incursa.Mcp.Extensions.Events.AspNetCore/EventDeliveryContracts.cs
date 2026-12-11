@@ -28,6 +28,9 @@ public enum EventDeliveryFailureKind
     ChallengeFailed,
     Unknown,
     SubscriptionExpired,
+
+    /// <summary>The subscription is suspended. Do not retry this delivery.</summary>
+    SubscriptionSuspended,
 }
 
 public sealed record EventDeliveryResult(bool Succeeded, bool Retryable, EventDeliveryFailureKind FailureKind, int? StatusCode = null)
