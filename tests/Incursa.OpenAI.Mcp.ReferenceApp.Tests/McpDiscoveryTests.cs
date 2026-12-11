@@ -176,7 +176,23 @@ public sealed class McpDiscoveryTests(WebApplicationFactory<Program> factory, IT
         wire.Last("resources/read").Response["error"]!["code"]!.GetValue<int>().ShouldBe((int)McpErrorCode.InvalidParams);
     }
 
-    private static Task<McpClient> ConnectAsync(HttpClient http, string version, CancellationToken cancellationToken)
+    [Fact]
+    public async Task Repeated_tool_completion_returns_the_same_version()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var http = factory.CreateClient();
+        await using var client = await ConnectAsync(http, ModernVersion, token, "reference.read reference.write");
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var response = await client.CallToolAsync("reference_complete_task", new Dictionary<string, object?> { ["taskId"] = "task_copy" }, cancellationToken: token);
+            var text = response.Content.OfType<TextContentBlock>().Single().Text!;
+            var task = JsonNode.Parse(text)!;
+            task["completed"]!.GetValue<bool>().ShouldBeTrue();
+            task["version"]!.GetValue<int>().ShouldBe(2);
+        }
+    }
+
+    private static Task<McpClient> ConnectAsync(HttpClient http, string version, CancellationToken cancellationToken, string scopes = "reference.read")
     {
         var transportOptions = new HttpClientTransportOptions
         {
@@ -187,7 +203,7 @@ public sealed class McpDiscoveryTests(WebApplicationFactory<Program> factory, IT
             {
                 ["X-Demo-User"] = "test-user",
                 ["X-Demo-Tenant"] = "demo",
-                ["X-Demo-Scopes"] = "reference.read",
+                ["X-Demo-Scopes"] = scopes,
             },
         };
         var transport = new HttpClientTransport(transportOptions, http);

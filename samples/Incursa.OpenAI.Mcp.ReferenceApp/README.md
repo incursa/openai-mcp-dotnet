@@ -60,3 +60,5 @@ The sample form uses a label and a count. A native resource selector uses `x-ope
 ## Event webhooks
 
 The MCP catalog includes the synthetic `reference.signal` event. Use `reference.read reference.events` with `events/subscribe` and provide a public HTTPS callback that verifies Standard Webhooks signatures and echoes the signed verification challenge. With the same demo tenant and user, call `POST /api/events/demo` with `reference.write` to publish a synthetic occurrence to that principal's active subscriptions. Live host interoperability is unverified. [Local webhook evidence](../../docs/evidence/events-webhooks.md)
+
+Task completion is idempotent through both HTTP and MCP. Only the first transition to completed increments the version. Repeated requests still require write scope and the owning tenant.

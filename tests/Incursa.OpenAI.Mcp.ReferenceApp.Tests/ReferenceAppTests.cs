@@ -80,7 +80,27 @@ public sealed class ReferenceAppTests : IClassFixture<WebApplicationFactory<Prog
         TaskRecord? task = await response.Content.ReadFromJsonAsync<TaskRecord>(TestContext.Current.CancellationToken);
         task.ShouldNotBeNull();
         task.Completed.ShouldBeTrue();
-        task.Version.ShouldBeGreaterThan(1);
+        task.Version.ShouldBe(2);
+        using var repeated = Authenticated(HttpMethod.Post, "/api/tasks/task_copy/complete", "reference.read reference.write");
+        using var retry = await client.SendAsync(repeated, TestContext.Current.CancellationToken);
+        retry.EnsureSuccessStatusCode();
+        (await retry.Content.ReadFromJsonAsync<TaskRecord>(TestContext.Current.CancellationToken)).ShouldBe(task);
+    }
+
+    [Fact]
+    public async Task Concurrent_completions_transition_once_and_respect_tenant()
+    {
+        var results = await Task.WhenAll(Enumerable.Range(0, 16).Select(async _ =>
+        {
+            using var request = Authenticated(HttpMethod.Post, "/api/tasks/task_layout/complete", "reference.write");
+            using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<TaskRecord>(TestContext.Current.CancellationToken);
+        }));
+        results.ShouldAllBe(task => task != null && task.Completed && task.Version == 2);
+        using var other = Authenticated(HttpMethod.Post, "/api/tasks/task_isolated/complete", "reference.write");
+        using var missing = await client.SendAsync(other, TestContext.Current.CancellationToken);
+        missing.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     private static HttpRequestMessage Authenticated(HttpMethod method, string path, string scopes)
