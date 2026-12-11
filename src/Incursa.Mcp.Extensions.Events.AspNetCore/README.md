@@ -35,3 +35,5 @@ Register service replacements as singletons before `WithMcpEventWebhooks`. To re
 - `ICallbackEndpointValidator` defaults to public HTTPS destination validation. A replacement can enforce an application allowlist and should preserve DNS resolution and address pinning on every connection.
 - `IEventClock` defaults to UTC wall-clock time. `IEventSecretGenerator` uses cryptographic randomness for direct lifecycle calls that generate keys. Protocol subscribers supply their own signing keys.
 - `IEventWebhookDeliveryClient` defaults to signed HTTP POST. Both overloads reject direct and verified subscriptions before signing if they are suspended (`SubscriptionSuspended`) or have reached `ExpiresAt` (`SubscriptionExpired`). Neither failure is retryable. A replacement should preserve these checks, implement the overload that receives a message ID, retain that ID across retries, recheck delivery authorization, and report retryable failures to the publisher.
+
+HTTP failures retain their status class. Redirects (Http3xx) are never followed. Only 425 and 429 among Http4xx, and all Http5xx responses, are retryable. Retry-After applies to those retries.

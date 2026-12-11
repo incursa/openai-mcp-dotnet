@@ -145,16 +145,22 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
                 return EventDeliveryResult.Success;
             }
 
-            if (status is 425 or 429 or 503 || status >= 500)
+            if (status is 425 or 429 or (>= 500 and < 600))
             {
                 var retryAfter = response.Headers.RetryAfter;
-                return new(false, true, EventDeliveryFailureKind.Http5xx, status)
+                return new(false, true, status < 500 ? EventDeliveryFailureKind.Http4xx : EventDeliveryFailureKind.Http5xx, status)
                 {
                     RetryAfter = retryAfter?.Delta ?? retryAfter?.Date - clock.UtcNow,
                 };
             }
 
-            return new(false, false, EventDeliveryFailureKind.Http4xx, status);
+            var kind = status switch
+            {
+                >= 300 and < 400 => EventDeliveryFailureKind.Http3xx,
+                >= 400 and < 500 => EventDeliveryFailureKind.Http4xx,
+                _ => EventDeliveryFailureKind.Unknown,
+            };
+            return new(false, false, kind, status);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

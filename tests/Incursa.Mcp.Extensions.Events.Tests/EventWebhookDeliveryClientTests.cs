@@ -14,6 +14,9 @@
 
 using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Shouldly;
@@ -71,6 +74,54 @@ public sealed class EventWebhookDeliveryClientTests
         await Should.ThrowAsync<SecretAccessException>(async () => await client.DeliverAsync(subscription, Envelope, "msg_1", CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData(204, EventDeliveryFailureKind.None, false)]
+    [InlineData(307, EventDeliveryFailureKind.Http3xx, false)]
+    [InlineData(400, EventDeliveryFailureKind.Http4xx, false)]
+    [InlineData(425, EventDeliveryFailureKind.Http4xx, true)]
+    [InlineData(429, EventDeliveryFailureKind.Http4xx, true)]
+    [InlineData(500, EventDeliveryFailureKind.Http5xx, true)]
+    [InlineData(503, EventDeliveryFailureKind.Http5xx, true)]
+    public async Task Response_class_and_retry_policy_are_independent(int status, EventDeliveryFailureKind failure, bool retry)
+    {
+        var calls = 0;
+        await using var app = await ListenAsync(context =>
+        {
+            Interlocked.Increment(ref calls);
+            context.Response.Headers.Location = "/redirect";
+            context.Response.Headers.RetryAfter = "3";
+            context.Response.StatusCode = status;
+            return Task.CompletedTask;
+        });
+        var subscription = CreateSubscription(true, Now.AddHours(1)) with { CallbackUrl = new Uri(app.Urls.Single()) };
+        var client = CreateClient(new TestClock(), new TestEndpointValidator(), new SigningProtector());
+        var result = await client.DeliverAsync(subscription, Envelope, TestContext.Current.CancellationToken);
+
+        result.Succeeded.ShouldBe(status == 204);
+        result.StatusCode.ShouldBe(status == 204 ? (int?)null : status);
+        result.FailureKind.ShouldBe(failure);
+        result.Retryable.ShouldBe(retry);
+        result.RetryAfter.ShouldBe(retry ? TimeSpan.FromSeconds(3) : (TimeSpan?)null);
+        calls.ShouldBe(1);
+    }
+
+    private static async Task<WebApplication> ListenAsync(RequestDelegate handler)
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
+        var app = builder.Build();
+        app.Run(handler);
+        await app.StartAsync(TestContext.Current.CancellationToken);
+        return app;
+    }
+
+    private sealed class SigningProtector : IEventSecretProtector
+    {
+        public string Protect(string secret) => throw new NotSupportedException();
+
+        public string Unprotect(string protectedSecret) => "whsec_" + Convert.ToBase64String(new byte[32]);
+    }
+
     private static EventSubscription CreateSubscription(bool verified, DateTimeOffset expiresAt) =>
         new(
             "sub_1",
@@ -86,11 +137,11 @@ public sealed class EventWebhookDeliveryClientTests
             WebhookActivationId = verified ? Guid.NewGuid() : null,
         };
 
-    private static EventWebhookDeliveryClient CreateClient(IEventClock clock, ICallbackEndpointValidator validator) =>
+    private static EventWebhookDeliveryClient CreateClient(IEventClock clock, ICallbackEndpointValidator validator, IEventSecretProtector? protector = null) =>
         new(
             validator,
             new TestAuthorization(),
-            new TestProtector(),
+            protector ?? new TestProtector(),
             clock,
             new StandardWebhookSigner(),
             Options.Create(new McpEventOptions()),
