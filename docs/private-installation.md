@@ -4,11 +4,13 @@
 
 All three packages support `net8.0` and `net10.0` and use the Apache-2.0 license. Each package includes `LICENSE`, `NOTICE.md`, and its own `README.md`. For prerelease testing, use a local build, an accessible CI artifact, or an approved feed that carries the packages. After publication to NuGet.org, restore the approved release version directly from that feed. [License](../LICENSE) · [Notices](../NOTICE.md)
 
-| Package | Direct dependencies on both targets |
-| --- | --- |
-| `Incursa.Mcp.Extensions.Events` | .NET base framework only |
-| `Incursa.Mcp.Extensions.Events.AspNetCore` | `Incursa.Mcp.Extensions.Events` at the build's version or later, plus the `Microsoft.AspNetCore.App` framework reference |
-| `Incursa.OpenAI.Mcp.Extensions` | `ModelContextProtocol` 2.4.1 or later, with its transitive `ModelContextProtocol.Core`, Microsoft.Extensions and framework-specific dependencies |
+| Package | Direct packages on net8.0 | Direct packages on net10.0 | Framework reference on both |
+| --- | --- | --- | --- |
+| Incursa.Mcp.Extensions.Events | None | None | None |
+| Incursa.Mcp.Extensions.Events.AspNetCore | Incursa.Mcp.Extensions.Events (build version), ModelContextProtocol 2.4.1, System.Text.Json 10.0.16 | Incursa.Mcp.Extensions.Events (build version), ModelContextProtocol 2.4.1 | Microsoft.AspNetCore.App |
+| Incursa.OpenAI.Mcp.Extensions | ModelContextProtocol 2.4.1, System.Text.Json 10.0.16 | ModelContextProtocol 2.4.1 | None |
+
+Package versions are minimums. External versions come from Directory.Packages.props. The base runtime is implicit. Transitive packages such as ModelContextProtocol.Core are resolved by NuGet and excluded from this table.
 
 The sample's hosting dependencies are separate from the packaged libraries. See `dependencies.json` in the CI `pack-evidence` artifact for declared package and framework references, and `resolved-net8.0.json` and `resolved-net10.0.json` for the actual package versions restored by the CI consumers.
 

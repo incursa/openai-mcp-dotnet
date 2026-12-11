@@ -27,6 +27,30 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
+def check_direct_dependencies(package_id, package):
+    events = "Incursa.Mcp.Extensions.Events"
+    server = package_id == events + ".AspNetCore"
+    versions = {node.get("Include"): node.get("Version")
+                for node in ET.parse(ROOT / "Directory.Packages.props").iter("PackageVersion")}
+    groups = package["packageDependencies"]
+    if set(groups) != set(FRAMEWORKS):
+        raise ValueError(f"{package_id} unexpected dependency groups: {sorted(groups)}")
+    for framework, dependencies in groups.items():
+        expected = []
+        if package_id != events:
+            expected.append(("ModelContextProtocol", versions["ModelContextProtocol"]))
+            if framework == "net8.0":
+                expected.append(("System.Text.Json", versions["System.Text.Json"]))
+        if server:
+            expected.append((events, package["version"]))
+        actual = sorted((item["id"], item["version"]) for item in dependencies)
+        if actual != sorted(expected):
+            raise ValueError(f"{package_id} {framework} expected {expected}, found {actual}")
+    references = {framework: ["Microsoft.AspNetCore.App"] for framework in FRAMEWORKS} if server else {}
+    if package["frameworkReferences"] != references:
+        raise ValueError(f"{package_id} unexpected framework references: {package['frameworkReferences']}")
+
+
 def inspect_packages(package_dir, evidence_dir, expected_commit):
     packages = {}
     checksums = []
@@ -61,6 +85,7 @@ def inspect_packages(package_dir, evidence_dir, expected_commit):
                 for group in metadata.findall("{*}frameworkReferences/{*}group")
             },
         }
+        check_direct_dependencies(package_id, packages[package_id])
         checksums.append(f"{hashlib.sha256(nupkg.read_bytes()).hexdigest()}  {nupkg.name}\n")
 
     if missing := PACKAGE_IDS - packages.keys():
