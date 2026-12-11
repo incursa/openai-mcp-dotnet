@@ -62,3 +62,5 @@ The sample form uses a label and a count. A native resource selector uses `x-ope
 The MCP catalog includes the synthetic `reference.signal` event. Use `reference.read reference.events` with `events/subscribe` and provide a public HTTPS callback that verifies Standard Webhooks signatures and echoes the signed verification challenge. With the same demo tenant and user, call `POST /api/events/demo` with `reference.write` to publish a synthetic occurrence to that principal's active subscriptions. Live host interoperability is unverified. [Local webhook evidence](../../docs/evidence/events-webhooks.md)
 
 Task completion is idempotent through both HTTP and MCP. Only the first transition to completed increments the version. Repeated requests still require write scope and the owning tenant.
+
+Demo headers authenticate only known IPv4 or IPv6 loopback peers. The handler ignores forwarded headers. Keep the listener local and never forward external requests through a local proxy, which would appear as a loopback peer. Replace demo authentication before proxy hosting. In-memory tests set the connection address explicitly. Anonymous health checks remain available.

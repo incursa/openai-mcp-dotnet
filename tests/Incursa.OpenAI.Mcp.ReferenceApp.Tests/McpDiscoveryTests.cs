@@ -24,8 +24,8 @@ using Xunit;
 
 namespace Incursa.OpenAI.Mcp.ReferenceApp.Tests;
 
-public sealed class McpDiscoveryTests(WebApplicationFactory<Program> factory, ITestOutputHelper output)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class McpDiscoveryTests(LoopbackFactory factory, ITestOutputHelper output)
+    : IClassFixture<LoopbackFactory>
 {
     private const string UiUri = "ui://incursa-reference/index.html";
     private const string UiMimeType = "text/html;profile=mcp-app";

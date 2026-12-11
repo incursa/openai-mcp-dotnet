@@ -314,7 +314,7 @@ public sealed class McpEventTests
 
     private static WebApplicationFactory<Program> CreateReferenceServer(Receiver receiver, IEventAuthorizationService? authorization = null)
     {
-        var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        var factory = new LoopbackFactory().WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
             services.Replace(ServiceDescriptor.Singleton<IEventClock>(receiver.Clock));
             services.Replace(ServiceDescriptor.Singleton<ICallbackEndpointValidator>(new LocalCallbackValidator(receiver)));

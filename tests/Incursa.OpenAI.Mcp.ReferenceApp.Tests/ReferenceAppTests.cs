@@ -20,11 +20,11 @@ using Xunit;
 
 namespace Incursa.OpenAI.Mcp.ReferenceApp.Tests;
 
-public sealed class ReferenceAppTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ReferenceAppTests : IClassFixture<LoopbackFactory>
 {
     private readonly HttpClient client;
 
-    public ReferenceAppTests(WebApplicationFactory<Program> factory) => client = factory.CreateClient();
+    public ReferenceAppTests(LoopbackFactory factory) => client = factory.CreateClient();
 
     [Fact]
     public async Task Health_is_public_and_identifies_synthetic_server()
@@ -101,6 +101,41 @@ public sealed class ReferenceAppTests : IClassFixture<WebApplicationFactory<Prog
         using var other = Authenticated(HttpMethod.Post, "/api/tasks/task_isolated/complete", "reference.write");
         using var missing = await client.SendAsync(other, TestContext.Current.CancellationToken);
         missing.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("192.0.2.3", false)]
+    [InlineData("::ffff:192.0.2.3", false)]
+    [InlineData("2001:db8::1", false)]
+    [InlineData("127.0.0.1", true)]
+    [InlineData("::1", true)]
+    [InlineData("::ffff:127.0.0.1", true)]
+    public async Task Demo_headers_require_a_known_local_peer(string? address, bool allowed)
+    {
+        await using var host = new LoopbackFactory { Peer = address is null ? null : IPAddress.Parse(address) };
+        using var http = host.CreateClient();
+        var token = TestContext.Current.CancellationToken;
+        using var health = await http.GetAsync("/health", token);
+        health.StatusCode.ShouldBe(HttpStatusCode.OK);
+        foreach (var path in new[] { "/api/snapshot", "/api/tasks/task_copy/complete", "/api/events/demo", "/mcp" })
+        {
+            using var request = Authenticated(path == "/api/snapshot" ? HttpMethod.Get : HttpMethod.Post, path, "reference.read reference.write reference.events");
+            request.Headers.Add("X-Forwarded-For", "127.0.0.1");
+            using var response = await http.SendAsync(request, token);
+            if (!allowed)
+            {
+                response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+            }
+            else if (path != "/mcp")
+            {
+                response.EnsureSuccessStatusCode();
+            }
+            else
+            {
+                response.StatusCode.ShouldNotBe(HttpStatusCode.Unauthorized);
+            }
+        }
     }
 
     private static HttpRequestMessage Authenticated(HttpMethod method, string path, string scopes)
