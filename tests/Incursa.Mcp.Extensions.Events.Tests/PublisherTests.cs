@@ -128,8 +128,7 @@ public sealed class PublisherTests
         for (var index = 0; index < count; index++)
         {
             var id = $"sub_{index}";
-            await store.UpsertAsync(new EventSubscription(id, id, "owner", new Uri("https://example.org/"), Envelope.EventName,
-                Envelope.Data, Now, Now.AddHours(1), "secret") { WebhookActivationId = Guid.NewGuid() });
+            await store.UpsertAsync(new EventSubscription(id, id, "owner", new Uri("https://example.org/"), Envelope.EventName, Envelope.Data, Now, Now.AddHours(1), "secret") { WebhookActivationId = Guid.NewGuid() });
         }
 
         return store;
