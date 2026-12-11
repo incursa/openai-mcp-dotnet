@@ -114,7 +114,7 @@ public sealed class EventWebhookDeliveryClientTests
         await using var app = await ListenAsync(async context =>
         {
             using var body = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted);
-            body.RootElement.GetProperty(verified ? "name" : "EventName").GetString().ShouldBe(Envelope.EventName);
+            body.RootElement.GetProperty(verified ? "name" : "event").GetString().ShouldBe(Envelope.EventName);
             Interlocked.Increment(ref calls);
         });
         var subscription = CreateSubscription(verified, Now.AddHours(1)) with { CallbackUrl = new Uri(app.Urls.Single()) };
