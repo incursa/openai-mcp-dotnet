@@ -25,5 +25,5 @@ See the [live-host qualification checklist and evidence](live-host-qualification
 | Message initiation | Shared DTO | Absent | Browser method |
 | File resources/write | Metadata and URI contracts | Absent | Host-mediated ETags and writes |
 | WebMCP | Documentation | Absent | Browser `document.modelContext` |
-| Events webhook | SEP-3415 webhook handlers, verified subscriptions, signed delivery and bounded retries | `io.modelcontextprotocol/events` and the webhook-only `reference.signal` event. `events/list`, `events/subscribe`, and `events/unsubscribe` over Streamable HTTP | Local callback receiver verifies signatures and deduplicates events per subscription. [Local webhook evidence](evidence/events-webhooks.md) |
+| Events webhook | SEP-3415 Beta only (capabilities.extensions, callback error -32027). Alternate profile constants are contract-only. Webhook handlers, verified subscriptions, signed delivery and bounded retries | `io.modelcontextprotocol/events` and the webhook-only `reference.signal` event. `events/list`, `events/subscribe`, and `events/unsubscribe` over Streamable HTTP | Local callback receiver verifies signatures and deduplicates events per subscription. [Local webhook evidence](evidence/events-webhooks.md) |
 | Events poll/stream | Unimplemented | Absent | — |

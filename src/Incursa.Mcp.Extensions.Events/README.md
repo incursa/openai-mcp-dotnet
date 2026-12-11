@@ -1,6 +1,6 @@
 # Incursa.Mcp.Extensions.Events
 
-Vendor-neutral contracts and lifecycle abstractions for MCP Events. The package models SEP-3415 Beta and exposes OpenAI's webhook profile as an explicit compatibility choice.
+Vendor-neutral contracts and lifecycle abstractions for MCP Events. The package models SEP-3415 Beta. The alternate webhook profile supplies contract constants such as callback error -32015 only. The integrated server has no profile selector.
 
 Use `WithMcpEventWebhooks` from the [ASP.NET Core package](../Incursa.Mcp.Extensions.Events.AspNetCore/README.md) to serve the SEP-3415 webhook methods. This package also exposes the subscription lifecycle for direct use.
 
