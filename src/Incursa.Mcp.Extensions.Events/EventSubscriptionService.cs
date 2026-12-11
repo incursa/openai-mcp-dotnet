@@ -118,6 +118,11 @@ public sealed class EventSubscriptionService
             return await store.UpsertAsync(refreshed, cancellationToken).ConfigureAwait(false);
         }
 
+        if (existing?.WebhookActivationId is not null)
+        {
+            throw new InvalidOperationException("Verified webhook subscriptions require verified refresh.");
+        }
+
         var subscription = existing is null
             ? new EventSubscription(
                 Id: $"sub_{Guid.NewGuid():N}",

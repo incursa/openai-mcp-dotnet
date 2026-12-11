@@ -59,6 +59,30 @@ public sealed class EventSubscriptionServiceTests
         (await service.CancelAsync(new("owner", created.Id))).ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Direct_refresh_cannot_change_verified_records(bool suspended, bool expired)
+    {
+        var clock = new TestClock(DateTimeOffset.UtcNow);
+        var store = new InMemoryEventSubscriptionStore();
+        var service = CreateService(store, clock, authorized: true);
+        using var document = JsonDocument.Parse("{}");
+        var request = new CreateEventSubscriptionRequest("owner", new Uri("https://hooks.example/events"), "event", document.RootElement, TimeSpan.FromHours(1));
+        var first = await service.CreateVerifiedWebhookAsync(request, "key", (_, _, _) => ValueTask.CompletedTask);
+        var stored = await store.UpsertAsync(first with { Suspended = suspended });
+        clock.UtcNow = expired ? first.ExpiresAt : clock.UtcNow.AddMinutes(1);
+
+        await Should.ThrowAsync<InvalidOperationException>(async () => await service.CreateOrRefreshAsync(request));
+        (await store.FindByIdentityAsync(first.Identity)).ShouldBe(stored);
+        if (expired)
+        {
+            var replacement = await service.CreateVerifiedWebhookAsync(request, "key", (_, _, _) => ValueTask.CompletedTask);
+            replacement.WebhookActivationId.ShouldNotBe(first.WebhookActivationId);
+        }
+    }
+
     private static EventSubscriptionService CreateService(InMemoryEventSubscriptionStore store, TestClock clock, bool authorized) =>
         new(store, new TestAuthorization(authorized), new PassThroughProtector(), new FixedSecretGenerator(), clock, TimeSpan.FromDays(30));
 

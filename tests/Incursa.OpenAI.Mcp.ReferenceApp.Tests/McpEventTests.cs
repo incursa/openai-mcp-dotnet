@@ -210,8 +210,10 @@ public sealed class McpEventTests
         (await store.FindByIdAsync(expiring["id"]!.GetValue<string>(), TestCancellation)).ShouldBeNull();
     }
 
-    [Fact]
-    public async Task Unsubscribe_stops_pending_retries_even_if_the_same_key_is_resubscribed()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Replacement_stops_pending_retries_even_if_the_same_key_is_resubscribed(bool expire)
     {
         await using var receiver = await Receiver.StartAsync();
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -230,8 +232,16 @@ public sealed class McpEventTests
         try
         {
             await failed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestCancellation);
-            var cancel = new JsonObject { ["name"] = EventName, ["delivery"] = new JsonObject { ["url"] = receiver.CallbackUrl() } };
-            await SendAsync(client, EventProtocolConstants.UnsubscribeMethod, cancel);
+            if (expire)
+            {
+                receiver.Clock.Advance(TimeSpan.FromMinutes(5));
+            }
+            else
+            {
+                var cancel = new JsonObject { ["name"] = EventName, ["delivery"] = new JsonObject { ["url"] = receiver.CallbackUrl() } };
+                await SendAsync(client, EventProtocolConstants.UnsubscribeMethod, cancel);
+            }
+
             var replacement = await SendAsync(client, EventProtocolConstants.SubscribeMethod, receiver.SubscribeParameters());
             replacement["id"]!.GetValue<string>().ShouldBe(subscribed["id"]!.GetValue<string>());
         }
