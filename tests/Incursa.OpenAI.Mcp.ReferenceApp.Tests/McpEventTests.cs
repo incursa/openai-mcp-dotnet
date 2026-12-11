@@ -264,6 +264,44 @@ public sealed class McpEventTests
         receiver.Deliveries.Count.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task Rotation_retires_only_the_previous_key_at_the_original_boundary()
+    {
+        await using var receiver = await Receiver.StartAsync();
+        await using var factory = CreateReferenceServer(receiver);
+        using var http = factory.CreateClient();
+        await using var client = await ConnectAsync(http);
+        var store = factory.Services.GetRequiredService<IEventSubscriptionStore>();
+        var oldKey = receiver.SigningKey;
+        var first = await SendAsync(client, EventProtocolConstants.SubscribeMethod, receiver.SubscribeParameters());
+        var id = first["id"]!.GetValue<string>();
+        var original = (await store.FindByIdAsync(id, TestCancellation))!;
+        receiver.SigningKey = MakeSigningKey(32);
+        var rotated = await SendAsync(client, EventProtocolConstants.SubscribeMethod, receiver.SubscribeParameters(ttlMs: 600_000));
+        rotated["id"]!.GetValue<string>().ShouldBe(id);
+        var active = (await store.FindByIdAsync(id, TestCancellation))!;
+        active.WebhookActivationId.ShouldBe(original.WebhookActivationId);
+        active.PreviousSecretExpiresAt.ShouldBe(receiver.Clock.UtcNow.AddMinutes(5));
+
+        receiver.Clock.Advance(TimeSpan.FromMinutes(4));
+        await SendAsync(client, EventProtocolConstants.SubscribeMethod, receiver.SubscribeParameters());
+        await PublishDemoAsync(http);
+        var before = receiver.Deliveries.ShouldHaveSingleItem();
+        before.Signature.Split(' ').ShouldBe(new[] { Signature(before, receiver.SigningKey), Signature(before, oldKey) }, ignoreOrder: true);
+
+        receiver.Clock.Advance(TimeSpan.FromMinutes(1));
+        await PublishDemoAsync(http);
+        var boundary = receiver.Deliveries.Last();
+        receiver.Deliveries.Count.ShouldBe(2);
+        boundary.Signature.ShouldBe(Signature(boundary, receiver.SigningKey));
+    }
+
+    private static string Signature(Attempt attempt, string key)
+    {
+        var signed = Encoding.UTF8.GetBytes($"{attempt.MessageId}.{attempt.Timestamp}.").Concat(attempt.RawBody).ToArray();
+        return $"v1,{Convert.ToBase64String(HMACSHA256.HashData(Convert.FromBase64String(key[6..]), signed))}";
+    }
+
     private static WebApplicationFactory<Program> CreateReferenceServer(Receiver receiver, IEventAuthorizationService? authorization = null)
     {
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureServices(services =>
@@ -390,7 +428,7 @@ public sealed class McpEventTests
     {
         private int eventAttempts;
 
-        public string SigningKey { get; } = MakeSigningKey(32);
+        public string SigningKey { get; set; } = MakeSigningKey(32);
         public Uri Address => new(app.Urls.Single());
         public TestClock Clock { get; } = new();
         public ConcurrentQueue<Attempt> Verifications { get; } = new();

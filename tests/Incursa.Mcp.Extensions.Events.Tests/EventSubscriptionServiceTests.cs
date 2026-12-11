@@ -59,6 +59,22 @@ public sealed class EventSubscriptionServiceTests
         (await service.CancelAsync(new("owner", created.Id))).ShouldBeTrue();
     }
 
+    [Fact]
+    public async Task Denied_rotation_preserves_both_signing_keys()
+    {
+        var store = new InMemoryEventSubscriptionStore();
+        var clock = new TestClock(DateTimeOffset.UtcNow);
+        var allowed = CreateService(store, clock, authorized: true);
+        var denied = CreateService(store, clock, authorized: false);
+        using var document = JsonDocument.Parse("{}");
+        var request = new CreateEventSubscriptionRequest("owner", new Uri("https://hooks.example/events"), "event", document.RootElement, TimeSpan.FromHours(1));
+        await allowed.CreateVerifiedWebhookAsync(request, "first", (_, _, _) => ValueTask.CompletedTask);
+        var rotated = await allowed.CreateVerifiedWebhookAsync(request, "second", (_, _, _) => ValueTask.CompletedTask);
+        await Should.ThrowAsync<UnauthorizedAccessException>(async () =>
+            await denied.CreateVerifiedWebhookAsync(request, "third", (_, _, _) => ValueTask.CompletedTask));
+        (await store.FindByIdAsync(rotated.Id)).ShouldBe(rotated);
+    }
+
     private static EventSubscriptionService CreateService(InMemoryEventSubscriptionStore store, TestClock clock, bool authorized) =>
         new(store, new TestAuthorization(authorized), new PassThroughProtector(), new FixedSecretGenerator(), clock, TimeSpan.FromDays(30));
 

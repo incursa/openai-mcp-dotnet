@@ -43,3 +43,5 @@ Both direct delivery overloads require an ordinal, case-sensitive match between 
 Both registration methods validate options on first resolution. MaximumPayloadBytes and MaximumDeliveryAttempts must be positive. MaximumSubscriptionTtl, MaximumDeliveryAge and ChallengeTtl must be positive durations that can be added to the current UTC time. CallbackTimeout accepts 1 through 2,147,483,647 milliseconds, inclusive.
 
 CallbackTimeout covers endpoint validation and the HTTP request through response headers together. Validators must honor cancellation. Budget expiry returns a retryable Timeout, while caller cancellation propagates.
+
+Rotating a verified signing key retains the previous key for five minutes. An unchanged refresh preserves the original deadline. At that instant only the active key signs new attempts.
