@@ -83,6 +83,11 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
                 return new(false, false, EventDeliveryFailureKind.SubscriptionExpired);
             }
 
+            if (!StringComparer.Ordinal.Equals(subscription.EventName, envelope.EventName))
+            {
+                return new(false, false, EventDeliveryFailureKind.EventNameMismatch);
+            }
+
             if (!await authorization.CanDeliverAsync(subscription, cancellationToken).ConfigureAwait(false))
             {
                 return new(false, false, EventDeliveryFailureKind.AuthorizationRevoked);

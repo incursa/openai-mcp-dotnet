@@ -37,3 +37,5 @@ Register service replacements as singletons before `WithMcpEventWebhooks`. To re
 - `IEventWebhookDeliveryClient` defaults to signed HTTP POST. Both overloads reject direct and verified subscriptions before signing if they are suspended (`SubscriptionSuspended`) or have reached `ExpiresAt` (`SubscriptionExpired`). Neither failure is retryable. A replacement should preserve these checks, implement the overload that receives a message ID, retain that ID across retries, recheck delivery authorization, and report retryable failures to the publisher.
 
 HTTP failures retain their status class. Redirects (Http3xx) are never followed. Only 425 and 429 among Http4xx, and all Http5xx responses, are retryable. Retry-After applies to those retries.
+
+Both direct delivery overloads require an ordinal, case-sensitive match between subscription and envelope event names. EventNameMismatch is permanent and occurs before callback lookup or signing.

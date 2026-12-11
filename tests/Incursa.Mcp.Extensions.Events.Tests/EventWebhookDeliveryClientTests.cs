@@ -105,6 +105,37 @@ public sealed class EventWebhookDeliveryClientTests
         calls.ShouldBe(1);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Only_exact_event_names_reach_the_receiver(bool verified)
+    {
+        var calls = 0;
+        await using var app = await ListenAsync(async context =>
+        {
+            using var body = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted);
+            body.RootElement.GetProperty(verified ? "name" : "EventName").GetString().ShouldBe(Envelope.EventName);
+            Interlocked.Increment(ref calls);
+        });
+        var subscription = CreateSubscription(verified, Now.AddHours(1)) with { CallbackUrl = new Uri(app.Urls.Single()) };
+        var validator = new TestEndpointValidator();
+        var client = CreateClient(new TestClock(), validator);
+        var expected = new EventDeliveryResult(false, false, EventDeliveryFailureKind.EventNameMismatch);
+        foreach (var name in new[] { "task.created", "Task.updated" })
+        {
+            var other = Envelope with { EventName = name };
+            (await client.DeliverAsync(subscription, other)).ShouldBe(expected);
+            (await client.DeliverAsync(subscription, other, "msg_1", CancellationToken.None)).ShouldBe(expected);
+        }
+
+        validator.Called.ShouldBeFalse();
+        calls.ShouldBe(0);
+        client = CreateClient(new TestClock(), validator, new SigningProtector());
+        (await client.DeliverAsync(subscription, Envelope)).Succeeded.ShouldBeTrue();
+        (await client.DeliverAsync(subscription, Envelope, "msg_1", CancellationToken.None)).Succeeded.ShouldBeTrue();
+        calls.ShouldBe(2);
+    }
+
     private static async Task<WebApplication> ListenAsync(RequestDelegate handler)
     {
         var builder = WebApplication.CreateSlimBuilder();

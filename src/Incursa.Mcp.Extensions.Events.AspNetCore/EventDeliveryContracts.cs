@@ -32,6 +32,7 @@ public enum EventDeliveryFailureKind
     /// <summary>The subscription is suspended. Do not retry this delivery.</summary>
     SubscriptionSuspended,
     Http3xx,
+    EventNameMismatch,
 }
 
 public sealed record EventDeliveryResult(bool Succeeded, bool Retryable, EventDeliveryFailureKind FailureKind, int? StatusCode = null)
