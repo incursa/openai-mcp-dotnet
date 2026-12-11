@@ -156,7 +156,7 @@ public sealed class EventWebhookDeliveryClientTests
             (await pending.WaitAsync(TimeSpan.FromSeconds(5))).ShouldBe(new EventDeliveryResult(false, true, EventDeliveryFailureKind.Timeout));
         }
 
-        validator.Token.IsCancellationRequested.ShouldBeTrue();
+        validator.AttemptToken.IsCancellationRequested.ShouldBeTrue();
     }
 
     [Fact]
@@ -175,16 +175,16 @@ public sealed class EventWebhookDeliveryClientTests
         var result = await client.DeliverAsync(subscription, Envelope, TestContext.Current.CancellationToken);
         result.ShouldBe(new EventDeliveryResult(false, true, EventDeliveryFailureKind.Timeout));
         received.ShouldBeTrue();
-        validator.Token.IsCancellationRequested.ShouldBeTrue();
+        validator.AttemptToken.IsCancellationRequested.ShouldBeTrue();
     }
 
     private sealed class SlowValidator(TimeSpan delay) : ICallbackEndpointValidator
     {
-        public CancellationToken Token { get; private set; }
+        public CancellationToken AttemptToken { get; private set; }
 
         public async ValueTask<ValidatedCallbackEndpoint> ValidateAsync(Uri callbackUrl, CancellationToken cancellationToken = default)
         {
-            Token = cancellationToken;
+            AttemptToken = cancellationToken;
             await Task.Delay(delay, cancellationToken);
             return new ValidatedCallbackEndpoint(callbackUrl, IPAddress.Loopback);
         }

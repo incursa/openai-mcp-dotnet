@@ -115,14 +115,14 @@ public sealed class ReferenceAppTests : IClassFixture<LoopbackFactory>
     {
         await using var host = new LoopbackFactory { Peer = address is null ? null : IPAddress.Parse(address) };
         using var http = host.CreateClient();
-        var token = TestContext.Current.CancellationToken;
-        using var health = await http.GetAsync("/health", token);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var health = await http.GetAsync("/health", cancellationToken);
         health.StatusCode.ShouldBe(HttpStatusCode.OK);
         foreach (var path in new[] { "/api/snapshot", "/api/tasks/task_copy/complete", "/api/events/demo", "/mcp" })
         {
             using var request = Authenticated(path == "/api/snapshot" ? HttpMethod.Get : HttpMethod.Post, path, "reference.read reference.write reference.events");
             request.Headers.Add("X-Forwarded-For", "127.0.0.1");
-            using var response = await http.SendAsync(request, token);
+            using var response = await http.SendAsync(request, cancellationToken);
             if (!allowed)
             {
                 response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);

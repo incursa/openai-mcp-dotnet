@@ -179,12 +179,12 @@ public sealed class McpDiscoveryTests(LoopbackFactory factory, ITestOutputHelper
     [Fact]
     public async Task Repeated_tool_completion_returns_the_same_version()
     {
-        var token = TestContext.Current.CancellationToken;
+        var cancellationToken = TestContext.Current.CancellationToken;
         using var http = factory.CreateClient();
-        await using var client = await ConnectAsync(http, ModernVersion, token, "reference.read reference.write");
+        await using var client = await ConnectAsync(http, ModernVersion, cancellationToken, "reference.read reference.write");
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            var response = await client.CallToolAsync("reference_complete_task", new Dictionary<string, object?> { ["taskId"] = "task_copy" }, cancellationToken: token);
+            var response = await client.CallToolAsync("reference_complete_task", new Dictionary<string, object?> { ["taskId"] = "task_copy" }, cancellationToken: cancellationToken);
             var text = response.Content.OfType<TextContentBlock>().Single().Text!;
             var task = JsonNode.Parse(text)!;
             task["completed"]!.GetValue<bool>().ShouldBeTrue();
