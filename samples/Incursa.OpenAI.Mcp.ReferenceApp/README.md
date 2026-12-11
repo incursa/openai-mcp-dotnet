@@ -66,3 +66,5 @@ Task completion is idempotent through both HTTP and MCP. Only the first transiti
 Demo headers authenticate only known IPv4 or IPv6 loopback peers. The handler ignores forwarded headers. Keep the listener local and never forward external requests through a local proxy, which would appear as a loopback peer. Replace demo authentication before proxy hosting. In-memory tests set the connection address explicitly. Anonymous health checks remain available.
 
 Copy the complete plugin directory from build or publish output. Both dependency modes preserve the manifest, MCP configuration and the onboarding and reference-projects skills at their declared relative paths.
+
+The pull request and main CI smoke check requires all three exact central package pins in the released dependency manifest, checks the plugin files and exercises both MCP revisions on loopback. It requires public NuGet access and no publishing credentials.
