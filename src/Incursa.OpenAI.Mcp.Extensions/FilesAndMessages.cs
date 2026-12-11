@@ -51,6 +51,7 @@ public enum OpenAiResourceRepresentation
 
 public sealed record OpenAiResourceWriteParams
 {
+    [JsonConstructor]
     private OpenAiResourceWriteParams(string uri, string? text, string? blob, string? ifMatch)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(uri);
@@ -99,8 +100,20 @@ public sealed record OpenAiResourceWriteParams
 
 public sealed record OpenAiResourceWriteResult
 {
+    [JsonConstructor]
     private OpenAiResourceWriteResult(string outcome, string? etag, long? maxBytes)
     {
+        var valid = outcome switch
+        {
+            "saved" or "conflict" => !string.IsNullOrWhiteSpace(etag) && maxBytes is null,
+            "too-large" => etag is null && maxBytes is > 0,
+            _ => false,
+        };
+        if (!valid)
+        {
+            throw new JsonException("Invalid resource write outcome or associated fields.");
+        }
+
         Outcome = outcome;
         ETag = etag;
         MaxBytes = maxBytes;
@@ -112,6 +125,7 @@ public sealed record OpenAiResourceWriteResult
     [JsonPropertyName("etag")]
     public string? ETag { get; }
 
+    [JsonNumberHandling(JsonNumberHandling.Strict)]
     [JsonPropertyName("maxBytes")]
     public long? MaxBytes { get; }
 

@@ -27,3 +27,5 @@ The reference app uses `HttpServerSessionMode.StatefulForInitializeClients` when
 Browser-host operations remain in the official `@modelcontextprotocol/ext-apps` and `@openai/mcp-extensions` JavaScript packages. Configure and advertise only the capabilities your server actually implements.
 
 Live ChatGPT behavior is unverified. [Reference registration](../../samples/Incursa.OpenAI.Mcp.ReferenceApp/ReferenceMcpRegistration.cs) · [Local discovery evidence](../../docs/evidence/discovery.md)
+
+Resource writes round-trip through OpenAiMcpJson.Default. Specify a URI and exactly one of text or base64 blob. Saved and conflict results require a nonblank etag alone. A too-large result requires only a positive integer maxBytes.
