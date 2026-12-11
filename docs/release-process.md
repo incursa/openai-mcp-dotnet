@@ -16,4 +16,19 @@ When the repository is public and ready to release, create a NuGet.org Trusted P
 
 Dispatch **Build and publish public packages** from `main` with the approved stable SemVer version. The workflow runs CI and creates the versioned packages and evidence. Publication requires a public repository and approval through `public-nuget-publish`.
 
-Before approving, review the build, test, package and dependency evidence for the run. The publish job checks the package hashes against that evidence and requests a short-lived NuGet.org credential. It verifies signatures and package contents from the feed before tagging the source commit. A rerun verifies any packages already on the feed and uploads only the missing packages. An unexpected payload at the requested version fails the release.
+Before approving, review the build, test, package and dependency evidence for the run. The publish job checks the package hashes against that evidence and compares any existing public packages with the validated artifacts. It requests a short-lived NuGet.org credential only when packages are missing. An unexpected payload at the requested version fails the release.
+
+The separate `verify` job checks the repository signatures and compares the public payloads with the CI artifacts. It then restores exact versions from NuGet.org into fresh package and HTTP caches and builds .NET 8 and .NET 10 consumers. The job uploads `release-evidence-attempt-<attempt>` with the source SHA, version, feed, CI and public SHA-256 digests, and verification outcomes. The `tag` job runs after verification succeeds and embeds `release.json` in the annotated version tag.
+
+## Recover after publication
+
+If `publish` succeeded and `verify` timed out, wait for propagation and use **Re-run failed jobs** on the original workflow run. This reruns verification and tagging against the same commit and CI artifacts without requesting a publish credential. If only `tag` failed, retry it from the same run after checking the tag failure. A conflicting tag requires maintainer review.
+
+Save the original `nuget-packages` and `pack-evidence` artifacts if recovery might outlast their retention. For an older run without a separate `verify` job, or when GitHub can no longer rerun the jobs, extract those artifacts and run the current verifier with the original version and full source SHA. Use the .NET SDKs configured in CI.
+
+```bash
+python3 eng/verify-nuget-release.py wait "$PACKAGE_VERSION" "$SOURCE_SHA" \
+  --packages nupkgs --pack-evidence pack-evidence
+```
+
+After `artifacts/release-evidence/release.json` reports success, have an authorized maintainer check the existing tag and complete the annotated tag at the recorded source SHA, using the verification manifest in the annotation. Preserve the manifest with the release record. [December 10 release evidence](evidence/nuget-release-1.0.0.md)
