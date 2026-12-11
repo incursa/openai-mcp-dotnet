@@ -33,6 +33,14 @@ public sealed class EventWebhookPublisher(
     public async Task PublishAsync(
         EventEnvelope envelope, Func<EventSubscription, bool> matches, CancellationToken cancellationToken = default)
     {
+        await PublishWithResultsAsync(envelope, matches, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Waits for fan-out and returns one outcome per selected subscription in selection order.</summary>
+    public async Task<IReadOnlyList<WebhookDeliveryOutcome>> PublishWithResultsAsync(
+        EventEnvelope envelope, Func<EventSubscription, bool> matches, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(envelope);
         ArgumentNullException.ThrowIfNull(matches);
         ArgumentException.ThrowIfNullOrWhiteSpace(envelope.EventId);
@@ -59,31 +67,52 @@ public sealed class EventWebhookPublisher(
             MaxDegreeOfParallelism = options.Value.MaximumConcurrentDeliveries,
             CancellationToken = cancellationToken,
         };
-        await Parallel.ForEachAsync(subscriptions, parallel, async (subscription, token) =>
+        var outcomes = new WebhookDeliveryOutcome[subscriptions.Count];
+        await Parallel.ForEachAsync(Enumerable.Range(0, subscriptions.Count), parallel, async (index, token) =>
         {
-            await DeliverWithRetryAsync(subscription.Id, subscription.ActivationId, envelope, deadline, token).ConfigureAwait(false);
+            var subscription = subscriptions[index];
+            outcomes[index] = await DeliverWithRetryAsync(subscription.Id, subscription.ActivationId, envelope, deadline, token).ConfigureAwait(false);
         }).ConfigureAwait(false);
+        return outcomes;
     }
 
-    private async Task DeliverWithRetryAsync(
+    private async Task<WebhookDeliveryOutcome> DeliverWithRetryAsync(
         string subscriptionId, Guid activationId, EventEnvelope envelope, DateTimeOffset deadline, CancellationToken cancellationToken)
     {
         var messageId = $"msg_{Guid.NewGuid():N}";
-        for (var attempt = 1; attempt <= options.Value.MaximumDeliveryAttempts; attempt++)
+        EventDeliveryResult? result = null;
+        var count = 0;
+        WebhookDeliveryOutcome Finish(WebhookDeliveryStatus status) => new(subscriptionId, messageId, status, count, result);
+
+        while (true)
         {
             EventSubscription? subscription;
-            EventDeliveryResult result;
             await attempts.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
                 subscription = await store.FindByIdAsync(subscriptionId, cancellationToken).ConfigureAwait(false);
                 var now = clock.UtcNow;
-                if (subscription is not { Suspended: false } || subscription.WebhookActivationId != activationId ||
-                    subscription.ExpiresAt <= now || deadline <= now)
+                if (subscription is null)
                 {
-                    return;
+                    return Finish(WebhookDeliveryStatus.Removed);
                 }
 
+                if (subscription.WebhookActivationId != activationId)
+                {
+                    return Finish(WebhookDeliveryStatus.Replaced);
+                }
+
+                if (subscription.Suspended)
+                {
+                    return Finish(WebhookDeliveryStatus.Suspended);
+                }
+
+                if (subscription.ExpiresAt <= now || deadline <= now)
+                {
+                    return Finish(subscription.ExpiresAt <= deadline ? WebhookDeliveryStatus.Expired : WebhookDeliveryStatus.DeliveryAgeExceeded);
+                }
+
+                count++;
                 result = await delivery.DeliverAsync(subscription, envelope, messageId, cancellationToken).ConfigureAwait(false);
             }
             finally
@@ -91,16 +120,21 @@ public sealed class EventWebhookPublisher(
                 attempts.Release();
             }
 
-            if (result.Succeeded || !result.Retryable || attempt == options.Value.MaximumDeliveryAttempts)
+            if (result.Succeeded || !result.Retryable)
             {
-                return;
+                return Finish(result.Succeeded ? WebhookDeliveryStatus.Delivered : WebhookDeliveryStatus.PermanentFailure);
             }
 
-            var delay = EventWebhookDeliveryClient.GetRetryDelay(attempt, result.RetryAfter);
+            if (count >= options.Value.MaximumDeliveryAttempts)
+            {
+                return Finish(WebhookDeliveryStatus.AttemptsExhausted);
+            }
+
+            var delay = EventWebhookDeliveryClient.GetRetryDelay(count, result.RetryAfter);
             var nextAttempt = clock.UtcNow.Add(delay);
             if (nextAttempt >= deadline || nextAttempt >= subscription.ExpiresAt)
             {
-                return;
+                return Finish(subscription.ExpiresAt <= deadline ? WebhookDeliveryStatus.Expired : WebhookDeliveryStatus.DeliveryAgeExceeded);
             }
 
             await Task.Delay(delay, cancellationToken).ConfigureAwait(false);

@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Shouldly;
@@ -78,6 +79,47 @@ public sealed class PublisherTests
 
         exceeded.ShouldBe(0);
         active.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Mixed_recipients_return_one_safe_terminal_outcome_each()
+    {
+        var store = await SeedAsync(5);
+        var ids = new ConcurrentDictionary<string, string>();
+        var client = new Script(async (subscription, message, token) =>
+        {
+            var first = ids.TryAdd(subscription.Id, message);
+            message.ShouldBe(ids[subscription.Id]);
+            if (subscription.Id == "sub_0" || (subscription.Id == "sub_1" && !first))
+            {
+                return EventDeliveryResult.Success;
+            }
+
+            if (subscription.Id == "sub_2")
+            {
+                return new EventDeliveryResult(false, false, EventDeliveryFailureKind.Http4xx, 400);
+            }
+
+            if (subscription.Id == "sub_3")
+            {
+                await store.DeleteAsync(subscription.Id, subscription.PrincipalId, token);
+            }
+
+            return new EventDeliveryResult(false, true, EventDeliveryFailureKind.Http5xx, 503) { RetryAfter = TimeSpan.FromMilliseconds(1) };
+        });
+        var options = Options.Create(new McpEventOptions { MaximumDeliveryAttempts = 2 });
+        var publisher = new EventWebhookPublisher(store, client, new Clock(), options);
+        var results = await publisher.PublishWithResultsAsync(Envelope, _ => true);
+        results.Select(r => r.Status).ShouldBe(new[]
+        {
+            WebhookDeliveryStatus.Delivered, WebhookDeliveryStatus.Delivered, WebhookDeliveryStatus.PermanentFailure,
+            WebhookDeliveryStatus.Removed, WebhookDeliveryStatus.AttemptsExhausted,
+        });
+        results.Select(r => r.Attempts).ShouldBe(new[] { 1, 2, 1, 1, 2 });
+        results[2].LastAttempt!.StatusCode.ShouldBe(400);
+        results[4].LastAttempt!.StatusCode.ShouldBe(503);
+        results.ShouldAllBe(r => ids[r.SubscriptionId] == r.MessageId);
+        JsonSerializer.Serialize(results).ShouldNotContain("secret");
     }
 
     private static async Task<InMemoryEventSubscriptionStore> SeedAsync(int count)

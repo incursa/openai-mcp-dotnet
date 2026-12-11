@@ -41,6 +41,23 @@ public sealed record EventDeliveryResult(bool Succeeded, bool Retryable, EventDe
     public TimeSpan? RetryAfter { get; init; }
 }
 
+/// <summary>Reason a selected subscription stopped processing an event.</summary>
+public enum WebhookDeliveryStatus
+{
+    Delivered,
+    PermanentFailure,
+    AttemptsExhausted,
+    DeliveryAgeExceeded,
+    Removed,
+    Replaced,
+    Suspended,
+    Expired,
+}
+
+/// <summary>One terminal result. LastAttempt is null when no attempt was made.</summary>
+public sealed record WebhookDeliveryOutcome(
+    string SubscriptionId, string MessageId, WebhookDeliveryStatus Status, int Attempts, EventDeliveryResult? LastAttempt);
+
 public interface IEventWebhookDeliveryClient
 {
     ValueTask<EventDeliveryResult> DeliverAsync(EventSubscription subscription, EventEnvelope envelope, CancellationToken cancellationToken = default);
