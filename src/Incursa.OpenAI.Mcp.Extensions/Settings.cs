@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
@@ -57,11 +58,28 @@ public sealed record OpenAiSettingsUpdateArguments(
             if (value is not JsonValue jsonValue ||
                 !(jsonValue.TryGetValue<string>(out _) ||
                   jsonValue.TryGetValue<bool>(out _) ||
-                  jsonValue.TryGetValue<decimal>(out _)))
+                  IsSupportedNumber(jsonValue)))
             {
                 throw new InvalidOperationException("Setting updates can contain only string, boolean, or numeric values.");
             }
         }
+    }
+
+    private static bool IsSupportedNumber(JsonValue value)
+    {
+        // Parsed numbers support double extraction. Constructed values retain their original numeric type.
+        if (value.TryGetValue<double>(out var number))
+        {
+            return double.IsFinite(number);
+        }
+
+        return value.TryGetValue<object>(out var scalar) && scalar switch
+        {
+            byte or sbyte or short or ushort or int or uint or long or ulong or Int128 or UInt128 or decimal => true,
+            Half half => Half.IsFinite(half),
+            float single => float.IsFinite(single),
+            _ => false,
+        };
     }
 }
 
@@ -134,9 +152,9 @@ public static class OpenAiSettingsSchema
             property["enum"] = new JsonArray(values.Select(static value => (JsonNode?)JsonValue.Create(value)).ToArray());
         }
 
-        property["minLength"] = minLength;
-        property["maxLength"] = maxLength;
-        property["pattern"] = pattern;
+        AddIfPresent(property, "minLength", minLength);
+        AddIfPresent(property, "maxLength", maxLength);
+        AddIfPresent(property, "pattern", pattern);
         ValidateProperty(property);
         return property;
     }
@@ -150,9 +168,9 @@ public static class OpenAiSettingsSchema
         decimal? multipleOf = null)
     {
         var property = Property(integer ? "integer" : "number", title, description);
-        property["minimum"] = minimum;
-        property["maximum"] = maximum;
-        property["multipleOf"] = multipleOf;
+        AddIfPresent(property, "minimum", minimum);
+        AddIfPresent(property, "maximum", maximum);
+        AddIfPresent(property, "multipleOf", multipleOf);
         ValidateProperty(property);
         return property;
     }
@@ -160,7 +178,17 @@ public static class OpenAiSettingsSchema
     private static JsonObject Property(string type, string title, string? description)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
-        return new JsonObject { ["type"] = type, ["title"] = title, ["description"] = description };
+        var property = new JsonObject { ["type"] = type, ["title"] = title };
+        AddIfPresent(property, "description", description);
+        return property;
+    }
+
+    private static void AddIfPresent(JsonObject property, string name, JsonNode? value)
+    {
+        if (value is not null)
+        {
+            property[name] = value;
+        }
     }
 
     private static void ValidateProperty(JsonObject property)
@@ -181,10 +209,31 @@ public static class OpenAiSettingsSchema
             throw new ArgumentOutOfRangeException(nameof(property), "String length bounds are invalid.");
         }
 
+        if (type is "number" or "integer" &&
+            property["minimum"] is JsonValue minimum &&
+            property["maximum"] is JsonValue maximum &&
+            GetNumericBound(minimum) > GetNumericBound(maximum))
+        {
+            throw new ArgumentOutOfRangeException(nameof(property), "Numeric bounds are invalid.");
+        }
+
         var multipleOf = property["multipleOf"]?.GetValue<decimal>();
         if (multipleOf <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(property), "multipleOf must be positive.");
         }
+    }
+
+    private static decimal? GetNumericBound(JsonValue value)
+    {
+        if (value.TryGetValue<decimal>(out var bound))
+        {
+            return bound;
+        }
+
+        // CreateObject also accepts properties constructed with other numeric types.
+        return value.GetValueKind() == JsonValueKind.Number && JsonSerializer.SerializeToElement(value).TryGetDecimal(out bound)
+            ? bound
+            : null;
     }
 }
