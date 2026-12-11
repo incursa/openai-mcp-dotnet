@@ -26,6 +26,7 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         services.AddDataProtection();
         services.AddOptions<McpEventOptions>()
+            .Validate(o => o.MaximumConcurrentDeliveries > 0, nameof(McpEventOptions.MaximumConcurrentDeliveries))
             .Validate(o => o.MaximumPayloadBytes > 0, nameof(McpEventOptions.MaximumPayloadBytes))
             .Validate(o => o.MaximumDeliveryAttempts > 0, nameof(McpEventOptions.MaximumDeliveryAttempts))
             .Validate(o => o.MaximumSubscriptionTtl > TimeSpan.Zero && o.MaximumSubscriptionTtl <= DateTimeOffset.MaxValue - DateTimeOffset.UtcNow, nameof(McpEventOptions.MaximumSubscriptionTtl))

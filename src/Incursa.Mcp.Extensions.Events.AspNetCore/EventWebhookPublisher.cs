@@ -24,6 +24,8 @@ public sealed class EventWebhookPublisher(
     IEventClock clock,
     IOptions<McpEventOptions> options)
 {
+    private readonly SemaphoreSlim attempts = new(options.Value.MaximumConcurrentDeliveries);
+
     /// <summary>Delivers an event to matching subscriptions and waits for delivery attempts to finish.</summary>
     /// <param name="envelope">The event, including a stable upstream identifier.</param>
     /// <param name="matches">Applies application-level recipient scope and subscription filters.</param>
@@ -52,8 +54,15 @@ public sealed class EventWebhookPublisher(
         }
 
         var deadline = now.Add(options.Value.MaximumDeliveryAge);
-        await Task.WhenAll(subscriptions.Select(subscription =>
-            DeliverWithRetryAsync(subscription.Id, subscription.ActivationId, envelope, deadline, cancellationToken))).ConfigureAwait(false);
+        var parallel = new ParallelOptions
+        {
+            MaxDegreeOfParallelism = options.Value.MaximumConcurrentDeliveries,
+            CancellationToken = cancellationToken,
+        };
+        await Parallel.ForEachAsync(subscriptions, parallel, async (subscription, token) =>
+        {
+            await DeliverWithRetryAsync(subscription.Id, subscription.ActivationId, envelope, deadline, token).ConfigureAwait(false);
+        }).ConfigureAwait(false);
     }
 
     private async Task DeliverWithRetryAsync(
@@ -62,15 +71,26 @@ public sealed class EventWebhookPublisher(
         var messageId = $"msg_{Guid.NewGuid():N}";
         for (var attempt = 1; attempt <= options.Value.MaximumDeliveryAttempts; attempt++)
         {
-            var subscription = await store.FindByIdAsync(subscriptionId, cancellationToken).ConfigureAwait(false);
-            var now = clock.UtcNow;
-            if (subscription is not { Suspended: false } || subscription.WebhookActivationId != activationId ||
-                subscription.ExpiresAt <= now || deadline <= now)
+            EventSubscription? subscription;
+            EventDeliveryResult result;
+            await attempts.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                return;
+                subscription = await store.FindByIdAsync(subscriptionId, cancellationToken).ConfigureAwait(false);
+                var now = clock.UtcNow;
+                if (subscription is not { Suspended: false } || subscription.WebhookActivationId != activationId ||
+                    subscription.ExpiresAt <= now || deadline <= now)
+                {
+                    return;
+                }
+
+                result = await delivery.DeliverAsync(subscription, envelope, messageId, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                attempts.Release();
             }
 
-            var result = await delivery.DeliverAsync(subscription, envelope, messageId, cancellationToken).ConfigureAwait(false);
             if (result.Succeeded || !result.Retryable || attempt == options.Value.MaximumDeliveryAttempts)
             {
                 return;

@@ -45,3 +45,5 @@ Both registration methods validate options on first resolution. MaximumPayloadBy
 CallbackTimeout covers endpoint validation and the HTTP request through response headers together. Validators must honor cancellation. Budget expiry returns a retryable Timeout, while caller cancellation propagates.
 
 Rotating a verified signing key retains the previous key for five minutes. An unchanged refresh preserves the original deadline. At that instant only the active key signs new attempts.
+
+MaximumConcurrentDeliveries is a positive integer (default 8). Each publication uses a bounded worker pool. Concurrent publications on the same publisher share the attempt limit. Backoff releases the attempt slot while retaining the worker and message ID for that recipient.
