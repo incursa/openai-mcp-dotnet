@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -18,8 +19,8 @@ PACKAGE_IDS = (
     "Incursa.Mcp.Extensions.Events.AspNetCore",
     "Incursa.OpenAI.Mcp.Extensions",
 )
-PACKAGES = Path("nupkgs")
-EVIDENCE = Path("pack-evidence")
+NUGET_ORG = "https://api.nuget.org/v3/index.json"
+FLAT_CONTAINER = "https://api.nuget.org/v3-flatcontainer"
 
 
 def payload(package):
@@ -33,65 +34,119 @@ def payload(package):
         }
 
 
-def verify_published(local, package_id, version, attempts):
-    lower_id = package_id.lower()
-    base = "https://api.nuget.org/v3-flatcontainer"
-    url = f"{base}/{lower_id}/{version}/{lower_id}.{version}.nupkg"
-    with tempfile.TemporaryDirectory() as folder:
-        downloaded = Path(folder) / local.name
-        for attempt in range(attempts):
-            try:
-                with urlopen(url, timeout=30) as response, downloaded.open("wb") as destination:
-                    shutil.copyfileobj(response, destination)
-                break
-            except HTTPError as error:
-                if error.code == 404 and attempt == attempts - 1:
-                    return False
-                if error.code != 404:
-                    raise
-                time.sleep(10)
-
-        subprocess.run(["dotnet", "nuget", "verify", str(downloaded), "--all"], check=True)
-        if payload(local) != payload(downloaded):
-            raise ValueError(f"{package_id} {version} already exists with a different payload.")
-        print(f"Verified NuGet signature and package contents for {package_id} {version}.", flush=True)
-        return True
+def fetch(url, path):
+    try:
+        with urlopen(url, timeout=30) as response, path.open("wb") as destination:
+            shutil.copyfileobj(response, destination)
+    except HTTPError as error:
+        if error.code != 404:
+            raise
+        error.close()
+        return False
+    return True
 
 
-def main():
+def verify_published(paths, downloads, report, attempts):
+    pending = list(paths)
+    for attempt in range(attempts):
+        for package_id in pending[:]:
+            local = paths[package_id]
+            record = report["packages"][package_id]
+            downloaded = downloads / local.name
+            if not fetch(record["url"], downloaded):
+                record["availability"] = "missing"
+                continue
+
+            pending.remove(package_id)
+            record["availability"] = "available"
+            record["public_sha256"] = hashlib.sha256(downloaded.read_bytes()).hexdigest()
+            record["signature"] = "failed"
+            subprocess.run(["dotnet", "nuget", "verify", str(downloaded), "--all"], check=True)
+            record["signature"] = "passed"
+            record["payload"] = "failed"
+            if payload(local) != payload(downloaded):
+                raise ValueError(f"{local.name} already exists with a different payload.")
+            record["payload"] = "passed"
+            print(f"Verified NuGet signature and package contents for {local.name}.", flush=True)
+        if not pending:
+            break
+        if attempt + 1 < attempts:
+            time.sleep(10)
+    return [paths[package_id] for package_id in pending]
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("check", "wait"))
     parser.add_argument("version")
     parser.add_argument("commit")
-    args = parser.parse_args()
+    parser.add_argument("--packages", type=Path, default=Path("nupkgs"))
+    parser.add_argument("--pack-evidence", type=Path, default=Path("pack-evidence"))
+    parser.add_argument("--release-evidence", type=Path, default=Path("artifacts/release-evidence"))
+    args = parser.parse_args(argv)
 
-    names = [f"{package_id}.{args.version}.nupkg" for package_id in PACKAGE_IDS]
-    if {path.name for path in PACKAGES.iterdir()} != set(names):
+    paths = {package_id: args.packages / f"{package_id}.{args.version}.nupkg" for package_id in PACKAGE_IDS}
+    if {path.name for path in args.packages.iterdir()} != {path.name for path in paths.values()}:
         raise ValueError("The artifact must contain the three release packages at the requested version.")
-    if (EVIDENCE / "commit.txt").read_text().strip() != args.commit:
+    if (args.pack_evidence / "commit.txt").read_text().strip() != args.commit:
         raise ValueError("Package evidence does not match the release commit.")
     expected_hashes = {
         name: checksum
-        for checksum, name in (line.split("  ", 1) for line in (EVIDENCE / "SHA256SUMS").read_text().splitlines())
+        for checksum, name in (
+            line.split("  ", 1) for line in (args.pack_evidence / "SHA256SUMS").read_text().splitlines()
+        )
     }
-    actual_hashes = {name: hashlib.sha256((PACKAGES / name).read_bytes()).hexdigest() for name in names}
+    actual_hashes = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in paths.values()}
     if expected_hashes != actual_hashes:
         raise ValueError("Package hashes do not match the CI evidence.")
 
-    missing = []
-    for package_id, name in zip(PACKAGE_IDS, names):
-        local = PACKAGES / name
-        attempts = 60 if args.mode == "wait" else 1
-        if not verify_published(local, package_id, args.version, attempts):
-            missing.append(local.as_posix())
+    report = {
+        "source_sha": args.commit,
+        "version": args.version,
+        "feed": NUGET_ORG,
+        "outcome": "failed",
+        "clean_consumers": "unchecked",
+        "packages": {
+            package_id: {
+                "url": f"{FLAT_CONTAINER}/{package_id.lower()}/{args.version}/{path.name.lower()}",
+                "ci_sha256": actual_hashes[path.name],
+                "public_sha256": None,
+                "availability": "unchecked",
+                "signature": "unchecked",
+                "payload": "unchecked",
+            }
+            for package_id, path in paths.items()
+        },
+    }
 
-    if args.mode == "wait" and missing:
-        raise ValueError(f"Packages have not appeared on nuget.org: {', '.join(missing)}")
-    if args.mode == "check":
-        destination = Path(os.environ["RUNNER_TEMP"]) / "nuget-packages-to-push"
-        destination.write_text("".join(f"{package}\n" for package in missing), encoding="utf-8")
-        with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
-            print(f"publish={'true' if missing else 'false'}", file=output)
+    with tempfile.TemporaryDirectory() as folder:
+        downloads = Path(folder)
+        if args.mode == "check":
+            missing = verify_published(paths, downloads, report, attempts=1)
+            destination = Path(os.environ["RUNNER_TEMP"]) / "nuget-packages-to-push"
+            destination.write_text("".join(f"{package.as_posix()}\n" for package in missing), encoding="utf-8")
+            with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
+                print(f"publish={'true' if missing else 'false'}", file=output)
+            return
+
+        args.release_evidence.mkdir(parents=True, exist_ok=True)
+        try:
+            missing = verify_published(paths, downloads, report, attempts=60)
+            if missing:
+                raise ValueError(f"Packages have not appeared on nuget.org: {', '.join(path.name for path in missing)}")
+            report["clean_consumers"] = "failed"
+            subprocess.run(
+                ["python3", str(Path(__file__).with_name("check-package-consumer.py")),
+                 "--packages", str(downloads), "--evidence", str(args.release_evidence / "consumer"),
+                 "--expected-commit", args.commit, "--public-feed"],
+                check=True,
+            )
+            report["clean_consumers"] = "passed"
+            report["outcome"] = "passed"
+        finally:
+            (args.release_evidence / "release.json").write_text(
+                json.dumps(report, indent=2) + "\n", encoding="utf-8",
+            )
 
 
 if __name__ == "__main__":

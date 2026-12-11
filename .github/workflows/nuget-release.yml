@@ -79,12 +79,47 @@ jobs:
             dotnet nuget push "$package" --source https://api.nuget.org/v3/index.json \
               --api-key "$NUGET_API_KEY" --no-symbols --skip-duplicate
           done < "$RUNNER_TEMP/nuget-packages-to-push"
-      - name: Verify signatures and package contents on nuget.org
-        if: steps.check.outputs.publish == 'true'
+
+  verify:
+    needs: [validate, publish]
+    runs-on: ubuntu-latest
+    env:
+      PACKAGE_VERSION: ${{ inputs.package_version }}
+      EVIDENCE_ARTIFACT: release-evidence-attempt-${{ github.run_attempt }}
+    outputs:
+      evidence_artifact: ${{ steps.artifact.outputs.name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: nuget-packages${{ needs.validate.outputs.artifact_suffix }}
+          path: nupkgs
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: pack-evidence${{ needs.validate.outputs.artifact_suffix }}
+          path: pack-evidence
+      - name: Verify the public packages and clean consumers
         run: python3 eng/verify-nuget-release.py wait "$PACKAGE_VERSION" "$GITHUB_SHA"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() && hashFiles('artifacts/release-evidence/release.json') != '' }}
+        with:
+          name: ${{ env.EVIDENCE_ARTIFACT }}
+          path: artifacts/release-evidence/
+          if-no-files-found: error
+      - name: Record the verification artifact name
+        id: artifact
+        run: echo "name=$EVIDENCE_ARTIFACT" >> "$GITHUB_OUTPUT"
 
   tag:
-    needs: publish
+    needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -94,6 +129,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.verify.outputs.evidence_artifact }}
+          path: release-evidence
       - name: Tag the published source
         run: |
           tag="v$PACKAGE_VERSION"
@@ -105,5 +144,7 @@ jobs:
             fi
             exit 0
           fi
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' tag -a "$tag" -m "Release $tag" "$GITHUB_SHA"
+          printf 'Release %s\n\n' "$tag" > tag-message
+          cat release-evidence/release.json >> tag-message
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' tag -a "$tag" -F tag-message "$GITHUB_SHA"
           git push origin "$ref"

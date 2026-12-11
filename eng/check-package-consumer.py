@@ -79,7 +79,7 @@ def inspect_packages(package_dir, evidence_dir, expected_commit):
     return packages
 
 
-def write_consumer(project_dir, package_dir, packages, framework):
+def write_consumer(project_dir, package_dir, packages, framework, public_feed):
     write_json(project_dir / "global.json", {
         "sdk": {
             "version": framework.removeprefix("net") + ".100",
@@ -91,14 +91,15 @@ def write_consumer(project_dir, package_dir, packages, framework):
     config = ET.Element("configuration")
     sources = ET.SubElement(config, "packageSources")
     ET.SubElement(sources, "clear")
-    ET.SubElement(sources, "add", key="local", value=str(package_dir))
     ET.SubElement(sources, "add", key="nuget.org", value=NUGET_ORG)
     ET.SubElement(ET.SubElement(config, "fallbackPackageFolders"), "clear")
-    mapping = ET.SubElement(config, "packageSourceMapping")
-    local = ET.SubElement(mapping, "packageSource", key="local")
-    for package_id in sorted(packages):
-        ET.SubElement(local, "package", pattern=package_id)
-    ET.SubElement(ET.SubElement(mapping, "packageSource", key="nuget.org"), "package", pattern="*")
+    if not public_feed:
+        ET.SubElement(sources, "add", key="local", value=str(package_dir))
+        mapping = ET.SubElement(config, "packageSourceMapping")
+        local = ET.SubElement(mapping, "packageSource", key="local")
+        for package_id in sorted(packages):
+            ET.SubElement(local, "package", pattern=package_id)
+        ET.SubElement(ET.SubElement(mapping, "packageSource", key="nuget.org"), "package", pattern="*")
     ET.ElementTree(config).write(project_dir / "NuGet.config", encoding="utf-8")
 
     project = ET.Element("Project", Sdk="Microsoft.NET.Sdk")
@@ -127,10 +128,10 @@ internal static class PackageReferences
 """, encoding="utf-8")
 
 
-def verify_consumer(package_dir, evidence_dir, packages, framework):
+def verify_consumer(package_dir, evidence_dir, packages, framework, public_feed):
     with tempfile.TemporaryDirectory(prefix=f"mcp-consumer-{framework}-") as folder:
         project_dir = Path(folder)
-        write_consumer(project_dir, package_dir, packages, framework)
+        write_consumer(project_dir, package_dir, packages, framework, public_feed)
         env = {
             **os.environ,
             "NUGET_PACKAGES": str(project_dir / "packages"),
@@ -141,6 +142,13 @@ def verify_consumer(package_dir, evidence_dir, packages, framework):
             ["dotnet", "restore", "Consumer.csproj", "--configfile", "NuGet.config", "--verbosity", "minimal"],
             cwd=project_dir, env=env, check=True,
         )
+        if public_feed:
+            for package_id, package in packages.items():
+                version = package["version"]
+                name = f"{package_id}.{version}.nupkg"
+                restored = project_dir / "packages" / package_id.lower() / version / name.lower()
+                if restored.read_bytes() != (package_dir / name).read_bytes():
+                    raise ValueError(f"The restored package differs from the verified download: {name}")
         subprocess.run(
             ["dotnet", "build", "Consumer.csproj", "-c", "Release", "--no-restore", "--verbosity", "minimal"],
             cwd=project_dir, env=env, check=True,
@@ -154,7 +162,11 @@ def main():
     parser.add_argument("--packages", type=Path, help="verify existing .nupkg files instead of packing")
     parser.add_argument("--evidence", type=Path, help="directory for the package verification evidence")
     parser.add_argument("--expected-commit", help="require this full Git SHA in package metadata")
+    parser.add_argument("--public-feed", action="store_true",
+                        help="restore from nuget.org and compare against the supplied signed packages")
     args = parser.parse_args()
+    if args.public_feed and args.packages is None:
+        parser.error("--public-feed requires --packages")
 
     output_root = ROOT / "artifacts/package-consumer"
     if args.packages is None or args.evidence is None:
@@ -176,7 +188,7 @@ def main():
 
     packages = inspect_packages(package_dir, evidence_dir, args.expected_commit)
     for framework in FRAMEWORKS:
-        verify_consumer(package_dir, evidence_dir, packages, framework)
+        verify_consumer(package_dir, evidence_dir, packages, framework, args.public_feed)
     print(f"Verified packages in {package_dir}. Evidence: {evidence_dir}")
 
 
