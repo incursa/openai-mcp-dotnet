@@ -73,6 +73,16 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
         AttemptCounter.Add(1, new KeyValuePair<string, object?>("event.name", subscription.EventName));
         try
         {
+            if (subscription.Suspended)
+            {
+                return new(false, false, EventDeliveryFailureKind.SubscriptionSuspended);
+            }
+
+            if (subscription.ExpiresAt <= clock.UtcNow)
+            {
+                return new(false, false, EventDeliveryFailureKind.SubscriptionExpired);
+            }
+
             if (!await authorization.CanDeliverAsync(subscription, cancellationToken).ConfigureAwait(false))
             {
                 return new(false, false, EventDeliveryFailureKind.AuthorizationRevoked);
@@ -103,8 +113,9 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
                 return new(false, false, EventDeliveryFailureKind.CallbackRejected);
             }
 
+            // Authorization and callback validation can outlast the subscription.
             var now = clock.UtcNow;
-            if (subscription.WebhookActivationId is not null && subscription.ExpiresAt <= now)
+            if (subscription.ExpiresAt <= now)
             {
                 return new(false, false, EventDeliveryFailureKind.SubscriptionExpired);
             }
