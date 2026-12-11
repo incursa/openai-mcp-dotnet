@@ -64,3 +64,5 @@ The MCP catalog includes the synthetic `reference.signal` event. Use `reference.
 Task completion is idempotent through both HTTP and MCP. Only the first transition to completed increments the version. Repeated requests still require write scope and the owning tenant.
 
 Demo headers authenticate only known IPv4 or IPv6 loopback peers. The handler ignores forwarded headers. Keep the listener local and never forward external requests through a local proxy, which would appear as a loopback peer. Replace demo authentication before proxy hosting. In-memory tests set the connection address explicitly. Anonymous health checks remain available.
+
+Copy the complete plugin directory from build or publish output. Both dependency modes preserve the manifest, MCP configuration and the onboarding and reference-projects skills at their declared relative paths.

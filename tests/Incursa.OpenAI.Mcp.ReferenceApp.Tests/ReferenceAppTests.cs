@@ -138,6 +138,17 @@ public sealed class ReferenceAppTests : IClassFixture<LoopbackFactory>
         }
     }
 
+    [Fact]
+    public void Plugin_output_contains_the_declared_onboarding_and_project_skills()
+    {
+        var plugin = Path.Combine(AppContext.BaseDirectory, "plugin");
+        using var manifest = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(plugin, "plugin.json")));
+        var onboarding = manifest.RootElement.GetProperty("extensions").GetProperty("com.openai").GetProperty("onboardingSkill").GetString();
+        onboarding.ShouldBe("./skills/onboarding/SKILL.md");
+        File.ReadAllText(Path.Combine(plugin, onboarding!)).ShouldNotBeNullOrWhiteSpace();
+        File.ReadAllText(Path.Combine(plugin, "skills", "reference-projects", "SKILL.md")).ShouldNotBeNullOrWhiteSpace();
+    }
+
     private static HttpRequestMessage Authenticated(HttpMethod method, string path, string scopes)
     {
         HttpRequestMessage request = new(method, path);
