@@ -165,7 +165,7 @@ def verify_consumer(package_dir, evidence_dir, packages, framework, public_feed)
         }
         print(f"Restoring and building the {framework} consumer.", flush=True)
         subprocess.run(
-            ["dotnet", "restore", "Consumer.csproj", "--configfile", "NuGet.config", "--no-http-cache", "--verbosity", "minimal"],
+            ["dotnet", "restore", "Consumer.csproj", "--configfile", "NuGet.config", "--verbosity", "minimal"],
             cwd=project_dir, env=env, check=True,
         )
         for package_id, package in packages.items():
