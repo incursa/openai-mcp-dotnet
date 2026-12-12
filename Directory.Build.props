@@ -30,6 +30,7 @@
     <!-- SA0001 has no source location, so the compiler cannot apply .editorconfig to it. -->
     <NoWarn>$(NoWarn);SA0001</NoWarn>
   </PropertyGroup>
+  <Import Project="NuGet/PackageIcon.props" />
   <ItemGroup>
     <PackageReference Include="StyleCop.Analyzers" PrivateAssets="all" IncludeAssets="analyzers" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)stylecop.json" />
