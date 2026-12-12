@@ -47,9 +47,18 @@ public sealed class InMemoryEventSubscriptionStore : IEventSubscriptionStore
         cancellationToken.ThrowIfCancellationRequested();
         lock (gate)
         {
-            if (identities.TryGetValue(subscription.Identity, out var existingId) && existingId != subscription.Id)
+            if (identities.TryGetValue(subscription.Identity, out var existingId))
             {
-                subscriptions.Remove(existingId);
+                // A direct refresh can have read the old record just before verification completed.
+                if (subscription.WebhookActivationId is null && subscriptions[existingId].WebhookActivationId is not null)
+                {
+                    throw new InvalidOperationException("Verified webhook subscriptions require verified refresh.");
+                }
+
+                if (existingId != subscription.Id)
+                {
+                    subscriptions.Remove(existingId);
+                }
             }
 
             if (subscriptions.TryGetValue(subscription.Id, out var existing) && existing.Identity != subscription.Identity)

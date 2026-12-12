@@ -95,8 +95,8 @@ public sealed class EventSubscriptionService
                 now,
                 string.Empty);
             await verifyCallback(candidate, signingKey!, cancellationToken).ConfigureAwait(false);
-            now = clock.UtcNow;
             var previous = await store.FindByIdentityAsync(identity, cancellationToken).ConfigureAwait(false);
+            now = clock.UtcNow;
             var active = previous?.WebhookActivationId is not null && previous.ExpiresAt > now ? previous : null;
             var refreshed = candidate with
             {
