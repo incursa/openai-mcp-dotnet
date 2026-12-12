@@ -109,6 +109,7 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
             }
 
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var validationStarted = Stopwatch.GetTimestamp();
             budget.CancelAfter(options.CallbackTimeout);
             ValidatedCallbackEndpoint endpoint;
             try
@@ -121,22 +122,41 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
                 return new(false, false, EventDeliveryFailureKind.CallbackRejected);
             }
 
-            // Authorization and callback validation can outlast the subscription.
+            // A synchronous validator may return before a delayed timer callback runs.
             budget.Token.ThrowIfCancellationRequested();
+            if (Stopwatch.GetElapsedTime(validationStarted) >= options.CallbackTimeout)
+            {
+                return new(false, true, EventDeliveryFailureKind.Timeout);
+            }
+
+            // Authorization and callback validation can outlast the subscription.
             var now = clock.UtcNow;
             if (subscription.ExpiresAt <= now)
             {
                 return new(false, false, EventDeliveryFailureKind.SubscriptionExpired);
             }
 
-            var secrets = new List<string> { secretProtector.Unprotect(subscription.ProtectedSecret) };
-            if (subscription.PreviousProtectedSecret is not null && subscription.PreviousSecretExpiresAt > now)
+            var current = secretProtector.Unprotect(subscription.ProtectedSecret);
+            var previous = subscription.PreviousProtectedSecret is not null && subscription.PreviousSecretExpiresAt > clock.UtcNow
+                ? secretProtector.Unprotect(subscription.PreviousProtectedSecret)
+                : null;
+
+            // A key provider can block. Use the signing instant for both lifetime checks.
+            budget.Token.ThrowIfCancellationRequested();
+            if (Stopwatch.GetElapsedTime(validationStarted) >= options.CallbackTimeout)
             {
-                secrets.Add(secretProtector.Unprotect(subscription.PreviousProtectedSecret));
+                return new(false, true, EventDeliveryFailureKind.Timeout);
             }
 
-            budget.Token.ThrowIfCancellationRequested();
-            var headers = signer.Sign(messageId, now, body, secrets.ToArray());
+            now = clock.UtcNow;
+            if (subscription.ExpiresAt <= now)
+            {
+                return new(false, false, EventDeliveryFailureKind.SubscriptionExpired);
+            }
+
+            var headers = previous is not null && subscription.PreviousSecretExpiresAt > now
+                ? signer.Sign(messageId, now, body, current, previous)
+                : signer.Sign(messageId, now, body, current);
             using var client = PinnedWebhookHttpClient.Create(endpoint, Timeout.InfiniteTimeSpan);
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint.Uri)
             {

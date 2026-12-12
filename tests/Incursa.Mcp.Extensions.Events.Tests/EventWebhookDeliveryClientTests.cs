@@ -200,11 +200,50 @@ public sealed class EventWebhookDeliveryClientTests
         return app;
     }
 
-    private sealed class SigningProtector : IEventSecretProtector
+    [Fact]
+    public async Task A_subscription_can_expire_while_reading_the_signing_key()
+    {
+        var clock = new TestClock();
+        var subscription = CreateSubscription(true, Now.AddTicks(1));
+        var protector = new SigningProtector(() => clock.UtcNow = subscription.ExpiresAt);
+        var client = CreateClient(clock, new TestEndpointValidator(), protector);
+        var result = await client.DeliverAsync(subscription, Envelope);
+        result.ShouldBe(new EventDeliveryResult(false, false, EventDeliveryFailureKind.SubscriptionExpired));
+    }
+
+    [Fact]
+    public async Task A_previous_key_that_expires_during_unprotection_is_not_used()
+    {
+        var clock = new TestClock();
+        var signatures = 0;
+        await using var app = await ListenAsync(context =>
+        {
+            signatures = context.Request.Headers["webhook-signature"].ToString().Split(' ').Length;
+            return Task.CompletedTask;
+        });
+        var subscription = CreateSubscription(true, Now.AddHours(1)) with
+        {
+            CallbackUrl = new Uri(app.Urls.Single()),
+            PreviousProtectedSecret = "previous",
+            PreviousSecretExpiresAt = Now.AddTicks(2),
+        };
+        var client = CreateClient(clock, new TestEndpointValidator(), new SigningProtector(() => clock.UtcNow = clock.UtcNow.AddTicks(1)));
+        (await client.DeliverAsync(subscription, Envelope)).Succeeded.ShouldBeTrue();
+        clock.UtcNow.ShouldBe(Now.AddTicks(2));
+        signatures.ShouldBe(1);
+    }
+
+    private sealed class SigningProtector(Action? onRead = null) : IEventSecretProtector
     {
         public string Protect(string secret) => throw new NotSupportedException();
 
-        public string Unprotect(string protectedSecret) => "whsec_" + Convert.ToBase64String(new byte[32]);
+        public string Unprotect(string protectedSecret)
+        {
+            onRead?.Invoke();
+            var key = new byte[32];
+            key[0] = protectedSecret == "previous" ? (byte)1 : (byte)2;
+            return "whsec_" + Convert.ToBase64String(key);
+        }
     }
 
     private static EventSubscription CreateSubscription(bool verified, DateTimeOffset expiresAt) =>
