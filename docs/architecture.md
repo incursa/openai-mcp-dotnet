@@ -6,15 +6,13 @@ The official C# SDK owns MCP transport, lifecycle, tools, resources, elicitation
 
 `Incursa.OpenAI.Mcp.Extensions` contains no business domain. It supplies server-side and shared contracts only. Host-to-iframe operations such as model-context updates, message initiation, file interception, resource writes, and WebMCP remain JavaScript responsibilities.
 
-`Incursa.Mcp.Extensions.Events` models SEP-3415 independently of any vendor. A compatibility profile decides which discovery shape, methods, error codes, and delivery modes are advertised. `Incursa.Mcp.Extensions.Events.AspNetCore` provides the webhook transport and security boundary.
+`Incursa.Mcp.Extensions.Events` models SEP-3415 independently of any vendor. The integrated server implements the SEP-3415 Beta webhook profile. `Incursa.Mcp.Extensions.Events.AspNetCore` provides the webhook transport and security boundary.
 
 The reference application consumes both families and keeps synthetic application state local. Commercial products should replace its stores and authorization examples with their own durable and tenant-aware implementations.
 
 ## Compatibility profiles
 
-The SEP-3415 Beta profile is the normative MCP Events model. OpenAI's current ChatGPT documentation uses a webhook-only subset with legacy initialization support, top-level discovery examples, and a different callback error code. These profiles are represented explicitly; they are not merged into an ambiguous contract.
-
-Servers advertise only the configured delivery modes. The initial production profile supports webhooks. Poll and stream remain unsupported until the official SDK exposes stable transport integration and the implementations have conformance tests.
+WithMcpEventWebhooks registers only SEP-3415 Beta webhooks. It advertises io.modelcontextprotocol/events in capabilities.extensions through initialize (2025-11-25) and server/discover (2026-07-28). Callback failures use -32027. The alternate EventCompatibilityProfile value provides contract helpers including -32015. No runtime option selects that profile or changes discovery. Poll and stream are unsupported.
 
 ## Security boundary
 

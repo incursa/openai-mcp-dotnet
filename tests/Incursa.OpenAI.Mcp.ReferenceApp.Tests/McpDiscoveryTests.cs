@@ -24,8 +24,8 @@ using Xunit;
 
 namespace Incursa.OpenAI.Mcp.ReferenceApp.Tests;
 
-public sealed class McpDiscoveryTests(WebApplicationFactory<Program> factory, ITestOutputHelper output)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class McpDiscoveryTests(LoopbackFactory factory, ITestOutputHelper output)
+    : IClassFixture<LoopbackFactory>
 {
     private const string UiUri = "ui://incursa-reference/index.html";
     private const string UiMimeType = "text/html;profile=mcp-app";
@@ -46,6 +46,7 @@ public sealed class McpDiscoveryTests(WebApplicationFactory<Program> factory, IT
         client.NegotiatedProtocolVersion.ShouldBe(version);
         var discovery = wire.Last(discoveryMethod);
         var capabilities = discovery.Result["capabilities"]!;
+        OpenAiProtocolProfile.GetInitializePlacement(version).ShouldBe(OpenAiCapabilityPlacement.Extensions);
         AssertJson(capabilities["extensions"], """
             {"io.modelcontextprotocol/events":{},"openai/mentions":{"searchTool":"reference_search_mentions"}}
             """);
@@ -175,7 +176,23 @@ public sealed class McpDiscoveryTests(WebApplicationFactory<Program> factory, IT
         wire.Last("resources/read").Response["error"]!["code"]!.GetValue<int>().ShouldBe((int)McpErrorCode.InvalidParams);
     }
 
-    private static Task<McpClient> ConnectAsync(HttpClient http, string version, CancellationToken cancellationToken)
+    [Fact]
+    public async Task Repeated_tool_completion_returns_the_same_version()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var http = factory.CreateClient();
+        await using var client = await ConnectAsync(http, ModernVersion, cancellationToken, "reference.read reference.write");
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var response = await client.CallToolAsync("reference_complete_task", new Dictionary<string, object?> { ["taskId"] = "task_copy" }, cancellationToken: cancellationToken);
+            var text = response.Content.OfType<TextContentBlock>().Single().Text!;
+            var task = JsonNode.Parse(text)!;
+            task["completed"]!.GetValue<bool>().ShouldBeTrue();
+            task["version"]!.GetValue<int>().ShouldBe(2);
+        }
+    }
+
+    private static Task<McpClient> ConnectAsync(HttpClient http, string version, CancellationToken cancellationToken, string scopes = "reference.read")
     {
         var transportOptions = new HttpClientTransportOptions
         {
@@ -186,7 +203,7 @@ public sealed class McpDiscoveryTests(WebApplicationFactory<Program> factory, IT
             {
                 ["X-Demo-User"] = "test-user",
                 ["X-Demo-Tenant"] = "demo",
-                ["X-Demo-Scopes"] = "reference.read",
+                ["X-Demo-Scopes"] = scopes,
             },
         };
         var transport = new HttpClientTransport(transportOptions, http);

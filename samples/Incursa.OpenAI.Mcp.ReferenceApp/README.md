@@ -60,3 +60,13 @@ The sample form uses a label and a count. A native resource selector uses `x-ope
 ## Event webhooks
 
 The MCP catalog includes the synthetic `reference.signal` event. Use `reference.read reference.events` with `events/subscribe` and provide a public HTTPS callback that verifies Standard Webhooks signatures and echoes the signed verification challenge. With the same demo tenant and user, call `POST /api/events/demo` with `reference.write` to publish a synthetic occurrence to that principal's active subscriptions. Live host interoperability is unverified. [Local webhook evidence](../../docs/evidence/events-webhooks.md)
+
+Task completion is idempotent through both HTTP and MCP. Only the first transition to completed increments the version. Repeated requests still require write scope and the owning tenant.
+
+Demo headers authenticate only known IPv4 or IPv6 loopback peers. The handler ignores forwarded headers. Keep the listener local and never forward external requests through a local proxy, which would appear as a loopback peer. Replace demo authentication before proxy hosting. In-memory tests set the connection address explicitly. Anonymous health checks remain available.
+
+Copy the complete plugin directory from build or publish output. Both dependency modes preserve the manifest, MCP configuration and the onboarding and reference-projects skills at their declared relative paths.
+
+The pull request and main CI smoke check requires all three exact central package pins in the released dependency manifest, rejects additional project references and exercises both MCP revisions on loopback. In separate output directories it compares the complete plugin tree from both build and publish against the source files in both dependency modes. It requires public NuGet access and no publishing credentials.
+
+If a local build with the same version is already cached, NuGet may reuse it even when the configured source is public. For released-package qualification use the isolated smoke check above. For an interactive run, set NUGET_PACKAGES to a fresh directory under artifacts in the current shell before running the released command. Keep the shared cache intact.

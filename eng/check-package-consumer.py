@@ -27,6 +27,30 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
+def check_direct_dependencies(package_id, package):
+    events = "Incursa.Mcp.Extensions.Events"
+    server = package_id == events + ".AspNetCore"
+    versions = {node.get("Include"): node.get("Version")
+                for node in ET.parse(ROOT / "Directory.Packages.props").iter("PackageVersion")}
+    groups = package["packageDependencies"]
+    if set(groups) != set(FRAMEWORKS):
+        raise ValueError(f"{package_id} unexpected dependency groups: {sorted(groups)}")
+    for framework, dependencies in groups.items():
+        expected = []
+        if package_id != events:
+            expected.append(("ModelContextProtocol", versions["ModelContextProtocol"]))
+            if framework == "net8.0":
+                expected.append(("System.Text.Json", versions["System.Text.Json"]))
+        if server:
+            expected.append((events, package["version"]))
+        actual = sorted((item["id"], item["version"]) for item in dependencies)
+        if actual != sorted(expected):
+            raise ValueError(f"{package_id} {framework} expected {expected}, found {actual}")
+    references = {framework: ["Microsoft.AspNetCore.App"] for framework in FRAMEWORKS} if server else {}
+    if package["frameworkReferences"] != references:
+        raise ValueError(f"{package_id} unexpected framework references: {package['frameworkReferences']}")
+
+
 def inspect_packages(package_dir, evidence_dir, expected_commit):
     packages = {}
     checksums = []
@@ -61,6 +85,7 @@ def inspect_packages(package_dir, evidence_dir, expected_commit):
                 for group in metadata.findall("{*}frameworkReferences/{*}group")
             },
         }
+        check_direct_dependencies(package_id, packages[package_id])
         checksums.append(f"{hashlib.sha256(nupkg.read_bytes()).hexdigest()}  {nupkg.name}\n")
 
     if missing := PACKAGE_IDS - packages.keys():
@@ -129,7 +154,8 @@ internal static class PackageReferences
 
 
 def verify_consumer(package_dir, evidence_dir, packages, framework, public_feed):
-    with tempfile.TemporaryDirectory(prefix=f"mcp-consumer-{framework}-") as folder:
+    # Leave room for NuGet's generated HTTP cache names on Windows.
+    with tempfile.TemporaryDirectory(prefix="mcp-") as folder:
         project_dir = Path(folder)
         write_consumer(project_dir, package_dir, packages, framework, public_feed)
         env = {
@@ -142,13 +168,12 @@ def verify_consumer(package_dir, evidence_dir, packages, framework, public_feed)
             ["dotnet", "restore", "Consumer.csproj", "--configfile", "NuGet.config", "--verbosity", "minimal"],
             cwd=project_dir, env=env, check=True,
         )
-        if public_feed:
-            for package_id, package in packages.items():
-                version = package["version"]
-                name = f"{package_id}.{version}.nupkg"
-                restored = project_dir / "packages" / package_id.lower() / version / name.lower()
-                if restored.read_bytes() != (package_dir / name).read_bytes():
-                    raise ValueError(f"The restored package differs from the verified download: {name}")
+        for package_id, package in packages.items():
+            version = package["version"]
+            name = f"{package_id}.{version}.nupkg"
+            restored = project_dir / "packages" / package_id.lower() / version.lower() / name.lower()
+            if restored.read_bytes() != (package_dir / name).read_bytes():
+                raise ValueError(f"The restored package differs from the supplied artifact: {name}")
         subprocess.run(
             ["dotnet", "build", "Consumer.csproj", "-c", "Release", "--no-restore", "--verbosity", "minimal"],
             cwd=project_dir, env=env, check=True,

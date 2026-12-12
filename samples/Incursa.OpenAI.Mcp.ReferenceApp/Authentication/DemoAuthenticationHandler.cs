@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+using System.Net;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
@@ -27,6 +28,12 @@ internal sealed class DemoAuthenticationHandler(
 {
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
+        var peer = Context.Connection.RemoteIpAddress;
+        if (peer is null || !IPAddress.IsLoopback(peer.IsIPv4MappedToIPv6 ? peer.MapToIPv4() : peer))
+        {
+            return Task.FromResult(AuthenticateResult.NoResult());
+        }
+
         string? user = Request.Headers[DemoAuthenticationDefaults.UserHeader].FirstOrDefault();
         string? tenant = Request.Headers[DemoAuthenticationDefaults.TenantHeader].FirstOrDefault();
         if (string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(tenant))

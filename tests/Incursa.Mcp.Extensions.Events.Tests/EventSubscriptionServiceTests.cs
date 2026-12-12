@@ -59,6 +59,64 @@ public sealed class EventSubscriptionServiceTests
         (await service.CancelAsync(new("owner", created.Id))).ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Stale_direct_writes_cannot_overwrite_a_concurrent_verification(bool differentId)
+    {
+        var clock = new TestClock(DateTimeOffset.UtcNow);
+        var store = new InMemoryEventSubscriptionStore();
+        var service = CreateService(store, clock, authorized: true);
+        var request = new CreateEventSubscriptionRequest("owner", new Uri("https://hooks.example/events"), "event", JsonSerializer.SerializeToElement(new { }), TimeSpan.FromHours(1));
+        var direct = await service.CreateOrRefreshAsync(request);
+        var verified = await service.CreateVerifiedWebhookAsync(request, "key", (_, _, _) => ValueTask.CompletedTask);
+
+        var stale = direct with { Id = differentId ? "new-id" : direct.Id, ExpiresAt = direct.ExpiresAt.AddHours(1) };
+        await Should.ThrowAsync<InvalidOperationException>(async () => await store.UpsertAsync(stale));
+        (await store.FindByIdentityAsync(direct.Identity)).ShouldBe(verified);
+        (await store.FindByIdAsync(verified.Id)).ShouldBe(verified);
+    }
+
+    [Fact]
+    public async Task Denied_rotation_preserves_both_signing_keys()
+    {
+        var store = new InMemoryEventSubscriptionStore();
+        var clock = new TestClock(DateTimeOffset.UtcNow);
+        var allowed = CreateService(store, clock, authorized: true);
+        var denied = CreateService(store, clock, authorized: false);
+        using var document = JsonDocument.Parse("{}");
+        var request = new CreateEventSubscriptionRequest("owner", new Uri("https://hooks.example/events"), "event", document.RootElement, TimeSpan.FromHours(1));
+        await allowed.CreateVerifiedWebhookAsync(request, "first", (_, _, _) => ValueTask.CompletedTask);
+        var rotated = await allowed.CreateVerifiedWebhookAsync(request, "second", (_, _, _) => ValueTask.CompletedTask);
+        await Should.ThrowAsync<UnauthorizedAccessException>(async () =>
+            await denied.CreateVerifiedWebhookAsync(request, "third", (_, _, _) => ValueTask.CompletedTask));
+        (await store.FindByIdAsync(rotated.Id)).ShouldBe(rotated);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Direct_refresh_cannot_change_verified_records(bool suspended, bool expired)
+    {
+        var clock = new TestClock(DateTimeOffset.UtcNow);
+        var store = new InMemoryEventSubscriptionStore();
+        var service = CreateService(store, clock, authorized: true);
+        using var document = JsonDocument.Parse("{}");
+        var request = new CreateEventSubscriptionRequest("owner", new Uri("https://hooks.example/events"), "event", document.RootElement, TimeSpan.FromHours(1));
+        var first = await service.CreateVerifiedWebhookAsync(request, "key", (_, _, _) => ValueTask.CompletedTask);
+        var stored = await store.UpsertAsync(first with { Suspended = suspended });
+        clock.UtcNow = expired ? first.ExpiresAt : clock.UtcNow.AddMinutes(1);
+
+        await Should.ThrowAsync<InvalidOperationException>(async () => await service.CreateOrRefreshAsync(request));
+        (await store.FindByIdentityAsync(first.Identity)).ShouldBe(stored);
+        if (expired)
+        {
+            var replacement = await service.CreateVerifiedWebhookAsync(request, "key", (_, _, _) => ValueTask.CompletedTask);
+            replacement.WebhookActivationId.ShouldNotBe(first.WebhookActivationId);
+        }
+    }
+
     private static EventSubscriptionService CreateService(InMemoryEventSubscriptionStore store, TestClock clock, bool authorized) =>
         new(store, new TestAuthorization(authorized), new PassThroughProtector(), new FixedSecretGenerator(), clock, TimeSpan.FromDays(30));
 

@@ -20,11 +20,11 @@ using Xunit;
 
 namespace Incursa.OpenAI.Mcp.ReferenceApp.Tests;
 
-public sealed class ReferenceAppTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ReferenceAppTests : IClassFixture<LoopbackFactory>
 {
     private readonly HttpClient client;
 
-    public ReferenceAppTests(WebApplicationFactory<Program> factory) => client = factory.CreateClient();
+    public ReferenceAppTests(LoopbackFactory factory) => client = factory.CreateClient();
 
     [Fact]
     public async Task Health_is_public_and_identifies_synthetic_server()
@@ -80,7 +80,73 @@ public sealed class ReferenceAppTests : IClassFixture<WebApplicationFactory<Prog
         TaskRecord? task = await response.Content.ReadFromJsonAsync<TaskRecord>(TestContext.Current.CancellationToken);
         task.ShouldNotBeNull();
         task.Completed.ShouldBeTrue();
-        task.Version.ShouldBeGreaterThan(1);
+        task.Version.ShouldBe(2);
+        using var repeated = Authenticated(HttpMethod.Post, "/api/tasks/task_copy/complete", "reference.read reference.write");
+        using var retry = await client.SendAsync(repeated, TestContext.Current.CancellationToken);
+        retry.EnsureSuccessStatusCode();
+        (await retry.Content.ReadFromJsonAsync<TaskRecord>(TestContext.Current.CancellationToken)).ShouldBe(task);
+    }
+
+    [Fact]
+    public async Task Concurrent_completions_transition_once_and_respect_tenant()
+    {
+        var results = await Task.WhenAll(Enumerable.Range(0, 16).Select(async _ =>
+        {
+            using var request = Authenticated(HttpMethod.Post, "/api/tasks/task_layout/complete", "reference.write");
+            using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<TaskRecord>(TestContext.Current.CancellationToken);
+        }));
+        results.ShouldAllBe(task => task != null && task.Completed && task.Version == 2);
+        using var other = Authenticated(HttpMethod.Post, "/api/tasks/task_isolated/complete", "reference.write");
+        using var missing = await client.SendAsync(other, TestContext.Current.CancellationToken);
+        missing.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("192.0.2.3", false)]
+    [InlineData("::ffff:192.0.2.3", false)]
+    [InlineData("2001:db8::1", false)]
+    [InlineData("127.0.0.1", true)]
+    [InlineData("::1", true)]
+    [InlineData("::ffff:127.0.0.1", true)]
+    public async Task Demo_headers_require_a_known_local_peer(string? address, bool allowed)
+    {
+        await using var host = new LoopbackFactory { Peer = address is null ? null : IPAddress.Parse(address) };
+        using var http = host.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var health = await http.GetAsync("/health", cancellationToken);
+        health.StatusCode.ShouldBe(HttpStatusCode.OK);
+        foreach (var path in new[] { "/api/snapshot", "/api/tasks/task_copy/complete", "/api/events/demo", "/mcp" })
+        {
+            using var request = Authenticated(path == "/api/snapshot" ? HttpMethod.Get : HttpMethod.Post, path, "reference.read reference.write reference.events");
+            request.Headers.Add("X-Forwarded-For", "127.0.0.1");
+            using var response = await http.SendAsync(request, cancellationToken);
+            if (!allowed)
+            {
+                response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+            }
+            else if (path != "/mcp")
+            {
+                response.EnsureSuccessStatusCode();
+            }
+            else
+            {
+                response.StatusCode.ShouldNotBe(HttpStatusCode.Unauthorized);
+            }
+        }
+    }
+
+    [Fact]
+    public void Plugin_output_contains_the_declared_onboarding_and_project_skills()
+    {
+        var plugin = Path.Combine(AppContext.BaseDirectory, "plugin");
+        using var manifest = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(plugin, "plugin.json")));
+        var onboarding = manifest.RootElement.GetProperty("extensions").GetProperty("com.openai").GetProperty("onboardingSkill").GetString();
+        onboarding.ShouldBe("./skills/onboarding/SKILL.md");
+        File.ReadAllText(Path.Combine(plugin, onboarding!)).ShouldNotBeNullOrWhiteSpace();
+        File.ReadAllText(Path.Combine(plugin, "skills", "reference-projects", "SKILL.md")).ShouldNotBeNullOrWhiteSpace();
     }
 
     private static HttpRequestMessage Authenticated(HttpMethod method, string path, string scopes)

@@ -70,6 +70,11 @@ public sealed class ReferenceStore
             }
 
             TaskRecord current = tasks[index];
+            if (current.Completed)
+            {
+                return Task.FromResult<TaskRecord?>(current);
+            }
+
             TaskRecord updated = current with { Completed = true, Version = current.Version + 1 };
             tasks[index] = updated;
             return Task.FromResult<TaskRecord?>(updated);

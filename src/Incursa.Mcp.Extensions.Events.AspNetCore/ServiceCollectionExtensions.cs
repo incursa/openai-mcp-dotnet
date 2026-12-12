@@ -25,7 +25,14 @@ public static class ServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddDataProtection();
-        services.AddOptions<McpEventOptions>();
+        services.AddOptions<McpEventOptions>()
+            .Validate(o => o.MaximumConcurrentDeliveries > 0, nameof(McpEventOptions.MaximumConcurrentDeliveries))
+            .Validate(o => o.MaximumPayloadBytes > 0, nameof(McpEventOptions.MaximumPayloadBytes))
+            .Validate(o => o.MaximumDeliveryAttempts > 0, nameof(McpEventOptions.MaximumDeliveryAttempts))
+            .Validate(o => o.MaximumSubscriptionTtl > TimeSpan.Zero && o.MaximumSubscriptionTtl <= DateTimeOffset.MaxValue - DateTimeOffset.UtcNow, nameof(McpEventOptions.MaximumSubscriptionTtl))
+            .Validate(o => o.MaximumDeliveryAge > TimeSpan.Zero && o.MaximumDeliveryAge <= DateTimeOffset.MaxValue - DateTimeOffset.UtcNow, nameof(McpEventOptions.MaximumDeliveryAge))
+            .Validate(o => o.ChallengeTtl > TimeSpan.Zero && o.ChallengeTtl <= DateTimeOffset.MaxValue - DateTimeOffset.UtcNow, nameof(McpEventOptions.ChallengeTtl))
+            .Validate(o => o.CallbackTimeout >= TimeSpan.FromMilliseconds(1) && o.CallbackTimeout <= TimeSpan.FromMilliseconds(int.MaxValue), nameof(McpEventOptions.CallbackTimeout));
         if (configure is not null)
         {
             services.Configure(configure);

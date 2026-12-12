@@ -20,7 +20,8 @@
     <PackageReference Include="Incursa.OpenAI.Mcp.Extensions" />
   </ItemGroup>
   <ItemGroup>
-    <Content Update="plugin\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="plugin\skills\**\*.md" />
+    <Content Update="plugin\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="McpApp.html" />
   </ItemGroup>
 </Project>

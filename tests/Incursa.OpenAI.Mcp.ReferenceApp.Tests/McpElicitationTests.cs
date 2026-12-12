@@ -28,8 +28,8 @@ using Xunit;
 
 namespace Incursa.OpenAI.Mcp.ReferenceApp.Tests;
 
-public sealed class McpElicitationTests(WebApplicationFactory<Program> factory, ITestOutputHelper output)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class McpElicitationTests(LoopbackFactory factory, ITestOutputHelper output)
+    : IClassFixture<LoopbackFactory>
 {
     private const string Tool = "reference_collect_details";
     private const string Modern = "2026-07-28";

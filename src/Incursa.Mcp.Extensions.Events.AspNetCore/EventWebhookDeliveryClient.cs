@@ -83,6 +83,11 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
                 return new(false, false, EventDeliveryFailureKind.SubscriptionExpired);
             }
 
+            if (!StringComparer.Ordinal.Equals(subscription.EventName, envelope.EventName))
+            {
+                return new(false, false, EventDeliveryFailureKind.EventNameMismatch);
+            }
+
             if (!await authorization.CanDeliverAsync(subscription, cancellationToken).ConfigureAwait(false))
             {
                 return new(false, false, EventDeliveryFailureKind.AuthorizationRevoked);
@@ -103,14 +108,25 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
                 return new(false, false, EventDeliveryFailureKind.PayloadTooLarge, (int)HttpStatusCode.RequestEntityTooLarge);
             }
 
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var validationStarted = Stopwatch.GetTimestamp();
+            budget.CancelAfter(options.CallbackTimeout);
             ValidatedCallbackEndpoint endpoint;
             try
             {
-                endpoint = await endpointValidator.ValidateAsync(subscription.CallbackUrl, cancellationToken).ConfigureAwait(false);
+                endpoint = await endpointValidator.ValidateAsync(subscription.CallbackUrl, budget.Token).ConfigureAwait(false);
             }
             catch (CallbackEndpointException)
             {
+                budget.Token.ThrowIfCancellationRequested();
                 return new(false, false, EventDeliveryFailureKind.CallbackRejected);
+            }
+
+            // A synchronous validator may return before a delayed timer callback runs.
+            budget.Token.ThrowIfCancellationRequested();
+            if (Stopwatch.GetElapsedTime(validationStarted) >= options.CallbackTimeout)
+            {
+                return new(false, true, EventDeliveryFailureKind.Timeout);
             }
 
             // Authorization and callback validation can outlast the subscription.
@@ -120,14 +136,28 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
                 return new(false, false, EventDeliveryFailureKind.SubscriptionExpired);
             }
 
-            var secrets = new List<string> { secretProtector.Unprotect(subscription.ProtectedSecret) };
-            if (subscription.PreviousProtectedSecret is not null && subscription.PreviousSecretExpiresAt > now)
+            var current = secretProtector.Unprotect(subscription.ProtectedSecret);
+            var previous = subscription.PreviousProtectedSecret is not null && subscription.PreviousSecretExpiresAt > clock.UtcNow
+                ? secretProtector.Unprotect(subscription.PreviousProtectedSecret)
+                : null;
+
+            // A key provider can block. Use the signing instant for both lifetime checks.
+            budget.Token.ThrowIfCancellationRequested();
+            if (Stopwatch.GetElapsedTime(validationStarted) >= options.CallbackTimeout)
             {
-                secrets.Add(secretProtector.Unprotect(subscription.PreviousProtectedSecret));
+                return new(false, true, EventDeliveryFailureKind.Timeout);
             }
 
-            var headers = signer.Sign(messageId, now, body, secrets.ToArray());
-            using var client = PinnedWebhookHttpClient.Create(endpoint, options.CallbackTimeout);
+            now = clock.UtcNow;
+            if (subscription.ExpiresAt <= now)
+            {
+                return new(false, false, EventDeliveryFailureKind.SubscriptionExpired);
+            }
+
+            var headers = previous is not null && subscription.PreviousSecretExpiresAt > now
+                ? signer.Sign(messageId, now, body, current, previous)
+                : signer.Sign(messageId, now, body, current);
+            using var client = PinnedWebhookHttpClient.Create(endpoint, Timeout.InfiniteTimeSpan);
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint.Uri)
             {
                 Content = new ByteArrayContent(body),
@@ -138,23 +168,29 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
             request.Headers.TryAddWithoutValidation("webhook-signature", headers.Signature);
             request.Headers.TryAddWithoutValidation(EventProtocolConstants.SubscriptionIdHeader, subscription.Id);
 
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token).ConfigureAwait(false);
             var status = (int)response.StatusCode;
             if (status is >= 200 and < 300)
             {
                 return EventDeliveryResult.Success;
             }
 
-            if (status is 425 or 429 or 503 || status >= 500)
+            if (status is 425 or 429 or (>= 500 and < 600))
             {
                 var retryAfter = response.Headers.RetryAfter;
-                return new(false, true, EventDeliveryFailureKind.Http5xx, status)
+                return new(false, true, status < 500 ? EventDeliveryFailureKind.Http4xx : EventDeliveryFailureKind.Http5xx, status)
                 {
                     RetryAfter = retryAfter?.Delta ?? retryAfter?.Date - clock.UtcNow,
                 };
             }
 
-            return new(false, false, EventDeliveryFailureKind.Http4xx, status);
+            var kind = status switch
+            {
+                >= 300 and < 400 => EventDeliveryFailureKind.Http3xx,
+                >= 400 and < 500 => EventDeliveryFailureKind.Http4xx,
+                _ => EventDeliveryFailureKind.Unknown,
+            };
+            return new(false, false, kind, status);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

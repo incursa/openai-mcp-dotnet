@@ -35,3 +35,19 @@ Register service replacements as singletons before `WithMcpEventWebhooks`. To re
 - `ICallbackEndpointValidator` defaults to public HTTPS destination validation. A replacement can enforce an application allowlist and should preserve DNS resolution and address pinning on every connection.
 - `IEventClock` defaults to UTC wall-clock time. `IEventSecretGenerator` uses cryptographic randomness for direct lifecycle calls that generate keys. Protocol subscribers supply their own signing keys.
 - `IEventWebhookDeliveryClient` defaults to signed HTTP POST. Both overloads reject direct and verified subscriptions before signing if they are suspended (`SubscriptionSuspended`) or have reached `ExpiresAt` (`SubscriptionExpired`). Neither failure is retryable. A replacement should preserve these checks, implement the overload that receives a message ID, retain that ID across retries, recheck delivery authorization, and report retryable failures to the publisher.
+
+HTTP failures retain their status class. Redirects (Http3xx) are never followed. Only 425 and 429 among Http4xx, and all Http5xx responses, are retryable. Retry-After applies to those retries.
+
+Both direct delivery overloads require an ordinal, case-sensitive match between subscription and envelope event names. EventNameMismatch is permanent and occurs before callback lookup or signing.
+
+Both registration methods validate options on first resolution. MaximumPayloadBytes and MaximumDeliveryAttempts must be positive. MaximumSubscriptionTtl, MaximumDeliveryAge and ChallengeTtl must be positive durations that can be added to the current UTC time. CallbackTimeout accepts 1 through 2,147,483,647 milliseconds, inclusive.
+
+CallbackTimeout covers endpoint validation and the HTTP request through response headers together. Validators must honor cancellation. Budget expiry returns a retryable Timeout, while caller cancellation propagates.
+
+Rotating a verified signing key retains the previous key for five minutes. An unchanged refresh preserves the original deadline. At that instant only the active key signs new attempts.
+
+MaximumConcurrentDeliveries is a positive integer (default 8). Each publication uses a bounded worker pool. Concurrent publications on the same publisher share the attempt limit. The publisher starts fresh recipients before waiting on delayed retries. Each retry keeps its message ID and rechecks the activation, expiry and authorization. An unexpected recipient exception propagates after the remaining recipients finish. Caller cancellation stops pending work.
+
+PublishAsync waits for all selected subscriptions and discards individual results. PublishWithResultsAsync returns one terminal outcome per selected subscription in selection order, including attempt count, final response classification and skip or exhaustion reason. Expiry and delivery age also apply when the next retry would reach the limit. No matches produce an empty list. Cancellation and unexpected store or client exceptions propagate. Correlate the upstream event ID with SubscriptionId and MessageId in the outbox. Log only safe identifiers, status, counts and failure codes. Never log payloads, callback URLs or signing material.
+
+WithMcpEventWebhooks serves SEP-3415 Beta only. Discovery uses capabilities.extensions on both supported revisions. Callback validation and challenge failures use -32027. The alternate error helper does not configure server behavior.

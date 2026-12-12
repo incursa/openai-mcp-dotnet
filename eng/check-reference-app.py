@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build the reference app against NuGet.org packages and check its loopback MCP endpoint."""
 
+import argparse
 from http.client import HTTPConnection
 from itertools import count
 import json
@@ -9,6 +10,7 @@ import re
 import subprocess
 import tempfile
 import time
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = "Incursa.OpenAI.Mcp.ReferenceApp"
@@ -112,6 +114,42 @@ def wait_for_port(server, log):
     raise RuntimeError(f"Reference app did not start.\n{log.read_text(encoding='utf-8')}")
 
 
+RELEASED = {"Incursa.Mcp.Extensions.Events", "Incursa.Mcp.Extensions.Events.AspNetCore",
+            "Incursa.OpenAI.Mcp.Extensions"}
+
+
+def check_packages(libraries):
+    pins = {node.get("Include"): node.get("Version")
+            for node in ET.parse(ROOT / "Directory.Packages.props").iter("PackageVersion")}
+    for package in sorted(RELEASED):
+        pin = pins.get(package, "")
+        require(re.fullmatch(r"\[[^,\]]+\]", pin), f"Expected exact version for {package}")
+        expected = f"{package}/{pin[1:-1]}"
+        matches = [name for name in libraries if name.partition("/")[0] == package]
+        require(matches == [expected], f"Expected {expected}, found {matches}")
+    for name, library in libraries.items():
+        if library["type"] == "project":
+            require(name.partition("/")[0] == APP, f"Unexpected project reference {name}")
+        if name.startswith(("Incursa.", "ModelContextProtocol")) and name.partition("/")[0] != APP:
+            require(library["type"] == "package", f"Expected a NuGet package for {name}")
+            print(name, flush=True)
+
+
+def check_plugin(output):
+    plugin = output / "plugin"
+    manifest = json.loads((plugin / "plugin.json").read_text(encoding="utf-8"))
+    onboarding = manifest["extensions"]["com.openai"]["onboardingSkill"]
+    require(onboarding == "./skills/onboarding/SKILL.md", "Unexpected onboarding path")
+    for skill in (plugin / onboarding, plugin / "skills/reference-projects/SKILL.md"):
+        require(skill.read_bytes().strip(), f"Empty skill at {skill}")
+    source = SAMPLE / "plugin"
+    expected = {path.relative_to(source) for path in source.rglob("*") if path.is_file()}
+    actual = {path.relative_to(plugin) for path in plugin.rglob("*") if path.is_file()}
+    require(expected == actual, f"Plugin file set differs at {expected ^ actual}")
+    for relative in expected:
+        require((plugin / relative).read_bytes() == (source / relative).read_bytes(), f"Plugin mismatch at {relative}")
+
+
 def main():
     subprocess.run(["dotnet", "--version"], cwd=ROOT, check=True)
     artifacts = ROOT / "artifacts"
@@ -124,10 +162,13 @@ def main():
         subprocess.run(["dotnet", "build", *build_args, "-c", "Release", "--no-restore"], cwd=ROOT, check=True)
         output = work / "bin" / APP / "release_net10.0"
         libraries = json.loads((output / f"{APP}.deps.json").read_text(encoding="utf-8"))["libraries"]
-        for name, library in libraries.items():
-            if name.startswith(("Incursa.", "ModelContextProtocol")) and name.split("/")[0] != APP:
-                require(library["type"] == "package", f"Expected a NuGet package for {name}")
-                print(name, flush=True)
+        check_packages(libraries)
+        check_plugin(output)
+        published = work / "published"
+        subprocess.run(["dotnet", "publish", *build_args, "-c", "Release", "-f", "net10.0", "--no-build", "-o", str(published)],
+                       cwd=ROOT, check=True)
+        check_plugin(published)
+        print("Released plugin passed build and publish checks.", flush=True)
 
         log = work / "server.log"
         with log.open("w", encoding="utf-8") as output_log, subprocess.Popen(
@@ -153,5 +194,24 @@ def main():
                     server.kill()
 
 
+def check_source_plugin():
+    with tempfile.TemporaryDirectory(prefix="source-", dir=ROOT / "artifacts") as scratch:
+        work = Path(scratch)
+        args = [str(SAMPLE / f"{APP}.csproj"), "--artifacts-path", scratch, "-p:UseReleasedMcpPackages=false"]
+        subprocess.run(["dotnet", "restore", *args, "--configfile", "NuGet.config", "--packages", str(work / "packages"),
+                        "--no-http-cache"], cwd=ROOT, check=True)
+        published = work / "published"
+        subprocess.run(["dotnet", "publish", *args, "-c", "Release", "-f", "net10.0", "--no-restore", "-o", str(published)],
+                       cwd=ROOT, check=True)
+        check_plugin(work / "bin" / APP / "release_net10.0")
+        check_plugin(published)
+        print("Source plugin passed build and publish checks.", flush=True)
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check-source-plugin", action="store_true", help="also verify source-backed build and publish outputs")
+    args = parser.parse_args()
     main()
+    if args.check_source_plugin:
+        check_source_plugin()

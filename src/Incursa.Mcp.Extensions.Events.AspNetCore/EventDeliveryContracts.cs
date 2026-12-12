@@ -31,6 +31,8 @@ public enum EventDeliveryFailureKind
 
     /// <summary>The subscription is suspended. Do not retry this delivery.</summary>
     SubscriptionSuspended,
+    Http3xx,
+    EventNameMismatch,
 }
 
 public sealed record EventDeliveryResult(bool Succeeded, bool Retryable, EventDeliveryFailureKind FailureKind, int? StatusCode = null)
@@ -38,6 +40,23 @@ public sealed record EventDeliveryResult(bool Succeeded, bool Retryable, EventDe
     public static EventDeliveryResult Success { get; } = new(true, false, EventDeliveryFailureKind.None);
     public TimeSpan? RetryAfter { get; init; }
 }
+
+/// <summary>Reason a selected subscription stopped processing an event.</summary>
+public enum WebhookDeliveryStatus
+{
+    Delivered,
+    PermanentFailure,
+    AttemptsExhausted,
+    DeliveryAgeExceeded,
+    Removed,
+    Replaced,
+    Suspended,
+    Expired,
+}
+
+/// <summary>One terminal result. LastAttempt is null when no attempt was made.</summary>
+public sealed record WebhookDeliveryOutcome(
+    string SubscriptionId, string MessageId, WebhookDeliveryStatus Status, int Attempts, EventDeliveryResult? LastAttempt);
 
 public interface IEventWebhookDeliveryClient
 {

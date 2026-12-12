@@ -62,6 +62,9 @@ jobs:
         run: >-
           dotnet test Incursa.OpenAI.Mcp.slnx -c Release --no-build --verbosity minimal
           --logger trx --results-directory artifacts/build-test/test-results
+      - name: Check released packages and loopback reference app
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        run: python3 eng/check-reference-app.py --check-source-plugin
       - name: Pack
         id: pack
         run: |
