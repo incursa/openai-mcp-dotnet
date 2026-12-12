@@ -154,7 +154,8 @@ internal static class PackageReferences
 
 
 def verify_consumer(package_dir, evidence_dir, packages, framework, public_feed):
-    with tempfile.TemporaryDirectory(prefix=f"mcp-consumer-{framework}-") as folder:
+    # Leave room for NuGet's generated HTTP cache names on Windows.
+    with tempfile.TemporaryDirectory(prefix="mcp-") as folder:
         project_dir = Path(folder)
         write_consumer(project_dir, package_dir, packages, framework, public_feed)
         env = {
@@ -164,16 +165,15 @@ def verify_consumer(package_dir, evidence_dir, packages, framework, public_feed)
         }
         print(f"Restoring and building the {framework} consumer.", flush=True)
         subprocess.run(
-            ["dotnet", "restore", "Consumer.csproj", "--configfile", "NuGet.config", "--verbosity", "minimal"],
+            ["dotnet", "restore", "Consumer.csproj", "--configfile", "NuGet.config", "--no-http-cache", "--verbosity", "minimal"],
             cwd=project_dir, env=env, check=True,
         )
-        if public_feed:
-            for package_id, package in packages.items():
-                version = package["version"]
-                name = f"{package_id}.{version}.nupkg"
-                restored = project_dir / "packages" / package_id.lower() / version / name.lower()
-                if restored.read_bytes() != (package_dir / name).read_bytes():
-                    raise ValueError(f"The restored package differs from the verified download: {name}")
+        for package_id, package in packages.items():
+            version = package["version"]
+            name = f"{package_id}.{version}.nupkg"
+            restored = project_dir / "packages" / package_id.lower() / version.lower() / name.lower()
+            if restored.read_bytes() != (package_dir / name).read_bytes():
+                raise ValueError(f"The restored package differs from the supplied artifact: {name}")
         subprocess.run(
             ["dotnet", "build", "Consumer.csproj", "-c", "Release", "--no-restore", "--verbosity", "minimal"],
             cwd=project_dir, env=env, check=True,
