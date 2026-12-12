@@ -67,6 +67,6 @@ Demo headers authenticate only known IPv4 or IPv6 loopback peers. The handler ig
 
 Copy the complete plugin directory from build or publish output. Both dependency modes preserve the manifest, MCP configuration and the onboarding and reference-projects skills at their declared relative paths.
 
-The pull request and main CI smoke check requires all three exact central package pins in the released dependency manifest, checks the plugin files and exercises both MCP revisions on loopback. It requires public NuGet access and no publishing credentials.
+The pull request and main CI smoke check requires all three exact central package pins in the released dependency manifest, rejects additional project references and exercises both MCP revisions on loopback. In separate output directories it compares the complete plugin tree from both build and publish against the source files in both dependency modes. It requires public NuGet access and no publishing credentials.
 
 If a local build with the same version is already cached, NuGet may reuse it even when the configured source is public. For released-package qualification use the isolated smoke check above. For an interactive run, set NUGET_PACKAGES to a fresh directory under artifacts in the current shell before running the released command. Keep the shared cache intact.
