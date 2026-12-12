@@ -1,6 +1,6 @@
 # Package release process
 
-Use a successful CI run's `nuget-packages` and `pack-evidence` artifacts to evaluate the Apache-2.0 packages. The build checks the three package IDs, package notices, repository commit and dependency metadata, then builds clean .NET 8 and .NET 10 consumers. [Package consumption](private-installation.md)
+Use a successful CI run's `nuget-packages` and `pack-evidence` artifacts to evaluate the Apache-2.0 packages. The build checks the three package IDs, embedded icon, package-specific README and absolute links, package notices, repository commit and dependency metadata, then builds clean .NET 8 and .NET 10 consumers. [Package consumption](private-installation.md)
 
 ## Trusted publishing setup
 

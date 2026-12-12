@@ -19,6 +19,7 @@
     <PackageReleaseNotes>$(RepositoryUrl)/blob/main/docs/release-process.md</PackageReleaseNotes>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    <PackageIcon>package-icon.png</PackageIcon>
     <Authors>Incursa</Authors>
     <Company>Incursa</Company>
   </PropertyGroup>
@@ -33,6 +34,7 @@
   <ItemGroup>
     <PackageReference Include="StyleCop.Analyzers" PrivateAssets="all" IncludeAssets="analyzers" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)stylecop.json" />
+    <None Include="$(MSBuildThisFileDirectory)assets/package-icon.png" Pack="true" PackagePath="/" />
     <None Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" PackagePath="/" />
     <None Include="$(MSBuildThisFileDirectory)NOTICE.md" Pack="true" PackagePath="/" />
   </ItemGroup>

@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -21,6 +22,8 @@ PACKAGE_IDS = {
 }
 FRAMEWORKS = ("net8.0", "net10.0")
 NUGET_ORG = "https://api.nuget.org/v3/index.json"
+PROJECT_URL = "https://github.com/incursa/openai-mcp-dotnet"
+ICON = "package-icon.png"
 
 
 def write_json(path, value):
@@ -51,6 +54,35 @@ def check_direct_dependencies(package_id, package):
         raise ValueError(f"{package_id} unexpected framework references: {package['frameworkReferences']}")
 
 
+def check_package_page(archive, metadata, package_id):
+    repository = metadata.find("{*}repository")
+    if (metadata.findtext("{*}projectUrl") != PROJECT_URL or repository is None
+            or repository.get("url") != PROJECT_URL or repository.get("type") != "git"):
+        raise ValueError(f"{package_id} must link to the public project and Git repository.")
+
+    if (metadata.findtext("{*}icon") != ICON or archive.namelist().count(ICON) != 1
+            or archive.read(ICON) != (ROOT / "assets" / ICON).read_bytes()):
+        raise ValueError(f"{package_id} must embed and declare the Incursa package icon.")
+
+    readme = metadata.findtext("{*}readme")
+    if (readme != "README.md" or archive.namelist().count(readme) != 1
+            or not {"LICENSE", "NOTICE.md"}.issubset(archive.namelist())):
+        raise ValueError(f"{package_id} must include LICENSE, NOTICE.md, and the declared README.md.")
+    text = archive.read(readme).decode("utf-8-sig")
+    lines = text.splitlines()
+    if not lines or lines[0] != f"# {package_id}" or f"dotnet add package {package_id}" not in lines:
+        raise ValueError(f"{package_id} README must identify the package and show its install command.")
+    # NuGet.org has no source-tree base for relative Markdown links.
+    for target in re.findall(r"\]\(([^)]*)\)", text):
+        url = urlsplit(target)
+        if url.scheme != "https" or not url.hostname:
+            raise ValueError(f"{package_id} README needs an absolute HTTPS link: {target}")
+        if target.startswith(PROJECT_URL + "/blob/main/"):
+            path = url.path.removeprefix(urlsplit(PROJECT_URL).path + "/blob/main/")
+            if not (ROOT / path).is_file():
+                raise ValueError(f"{package_id} README links to a missing source file: {target}")
+
+
 def inspect_packages(package_dir, evidence_dir, expected_commit):
     packages = {}
     checksums = []
@@ -62,12 +94,10 @@ def inspect_packages(package_dir, evidence_dir, expected_commit):
             if (license_metadata is None or license_metadata.get("type") != "expression"
                     or license_metadata.text != "Apache-2.0"):
                 raise ValueError(f"{nupkg.name} must declare the Apache-2.0 license expression.")
-            readme = metadata.findtext("{*}readme")
-            if readme != "README.md" or not {"LICENSE", "NOTICE.md", readme}.issubset(archive.namelist()):
-                raise ValueError(f"{nupkg.name} must include LICENSE, NOTICE.md, and the declared README.md.")
-        package_id = metadata.findtext("{*}id")
-        if package_id not in PACKAGE_IDS or package_id in packages:
-            raise ValueError(f"Unexpected or duplicate package ID: {package_id}")
+            package_id = metadata.findtext("{*}id")
+            if package_id not in PACKAGE_IDS or package_id in packages:
+                raise ValueError(f"Unexpected or duplicate package ID: {package_id}")
+            check_package_page(archive, metadata, package_id)
         version = metadata.findtext("{*}version")
         if not version:
             raise ValueError(f"Missing package version: {package_id}")

@@ -6,9 +6,9 @@ The libraries extend the official [Model Context Protocol C# SDK](https://github
 
 ## Packages
 
-- `Incursa.OpenAI.Mcp.Extensions` — OpenAI entrypoint metadata, capability negotiation, settings, mentions, extended forms, deep links, file integration, and shared extension contracts.
-- `Incursa.Mcp.Extensions.Events` — vendor-neutral event definitions, subscription contracts, profiles, identities, cursors, and storage abstractions.
-- `Incursa.Mcp.Extensions.Events.AspNetCore` — ASP.NET Core registration, secure webhook subscription and delivery, authorization, retry policy, and observability.
+- [`Incursa.OpenAI.Mcp.Extensions`](https://www.nuget.org/packages/Incursa.OpenAI.Mcp.Extensions) — OpenAI entrypoint metadata, capability negotiation, settings, mentions, extended forms, deep links, file integration, and shared extension contracts.
+- [`Incursa.Mcp.Extensions.Events`](https://www.nuget.org/packages/Incursa.Mcp.Extensions.Events) — vendor-neutral event definitions, subscription contracts, profiles, identities, cursors, and storage abstractions.
+- [`Incursa.Mcp.Extensions.Events.AspNetCore`](https://www.nuget.org/packages/Incursa.Mcp.Extensions.Events.AspNetCore) — ASP.NET Core registration, secure webhook subscription and delivery, authorization, retry policy, and observability.
 
 The reference app exposes a callable global and thread entrypoint, its UI resource, read-only composer mentions, and a synthetic extended form tool through the authenticated `/mcp` catalog. The form tool supports MRTR on stateless HTTP and legacy forms on opt-in stateful sessions. Live ChatGPT behavior is unverified. [Reference app](samples/Incursa.OpenAI.Mcp.ReferenceApp/README.md) · [Capability matrix](docs/capability-matrix.md) · [Local discovery evidence](docs/evidence/discovery.md) · [Local elicitation evidence](docs/evidence/elicitation.md)
 
