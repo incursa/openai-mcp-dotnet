@@ -82,6 +82,79 @@ public sealed class PublisherTests
     }
 
     [Fact]
+    public async Task An_unexpected_client_error_does_not_cancel_other_recipients()
+    {
+        var store = await SeedAsync(3);
+        var calls = new List<string>();
+        var client = new Script((subscription, _, _) =>
+        {
+            calls.Add(subscription.Id);
+            if (subscription.Id == "sub_0")
+            {
+                throw new InvalidOperationException("Receiver unavailable");
+            }
+
+            return ValueTask.FromResult(EventDeliveryResult.Success);
+        });
+        var options = Options.Create(new McpEventOptions { MaximumConcurrentDeliveries = 1 });
+        var publisher = new EventWebhookPublisher(store, client, new Clock(), options);
+
+        await Should.ThrowAsync<InvalidOperationException>(() => publisher.PublishAsync(Envelope, _ => true));
+        calls.ShouldBe(new[] { "sub_0", "sub_1", "sub_2" });
+    }
+
+    [Fact]
+    public async Task A_delayed_retry_does_not_block_fresh_recipients()
+    {
+        var store = await SeedAsync(2);
+        var calls = new List<string>();
+        var client = new Script((subscription, _, _) =>
+        {
+            calls.Add(subscription.Id);
+            return ValueTask.FromResult(calls.Count == 1
+                ? new EventDeliveryResult(false, true, EventDeliveryFailureKind.Http4xx, 429) { RetryAfter = TimeSpan.FromMilliseconds(100) }
+                : EventDeliveryResult.Success);
+        });
+        var options = Options.Create(new McpEventOptions { MaximumConcurrentDeliveries = 1 });
+        var publisher = new EventWebhookPublisher(store, client, new Clock(), options);
+        var results = await publisher.PublishWithResultsAsync(Envelope, _ => true);
+
+        calls.ShouldBe(new[] { "sub_0", "sub_1", "sub_0" });
+        results.Select(r => r.Attempts).ShouldBe(new[] { 2, 1 });
+    }
+
+    [Theory]
+    [InlineData(WebhookDeliveryStatus.Replaced)]
+    [InlineData(WebhookDeliveryStatus.Suspended)]
+    [InlineData(WebhookDeliveryStatus.Expired)]
+    [InlineData(WebhookDeliveryStatus.DeliveryAgeExceeded)]
+    public async Task A_retry_reports_why_it_stopped(WebhookDeliveryStatus reason)
+    {
+        var store = await SeedAsync(1);
+        var client = new Script(async (subscription, _, token) =>
+        {
+            var updated = reason switch
+            {
+                WebhookDeliveryStatus.Replaced => subscription with { WebhookActivationId = Guid.NewGuid() },
+                WebhookDeliveryStatus.Suspended => subscription with { Suspended = true },
+                WebhookDeliveryStatus.Expired => subscription with { ExpiresAt = Now },
+                _ => subscription,
+            };
+            await store.UpsertAsync(updated, token);
+            return new EventDeliveryResult(false, true, EventDeliveryFailureKind.Http5xx, 503) { RetryAfter = TimeSpan.FromMilliseconds(1) };
+        });
+        var options = Options.Create(new McpEventOptions
+        {
+            MaximumDeliveryAge = reason == WebhookDeliveryStatus.DeliveryAgeExceeded ? TimeSpan.FromMilliseconds(1) : TimeSpan.FromHours(1),
+        });
+        var publisher = new EventWebhookPublisher(store, client, new Clock(), options);
+        var outcome = (await publisher.PublishWithResultsAsync(Envelope, _ => true)).ShouldHaveSingleItem();
+        outcome.Status.ShouldBe(reason);
+        outcome.Attempts.ShouldBe(1);
+        outcome.LastAttempt!.StatusCode.ShouldBe(503);
+    }
+
+    [Fact]
     public async Task Mixed_recipients_return_one_safe_terminal_outcome_each()
     {
         var store = await SeedAsync(5);

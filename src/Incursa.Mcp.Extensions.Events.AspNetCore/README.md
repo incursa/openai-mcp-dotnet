@@ -46,7 +46,7 @@ CallbackTimeout covers endpoint validation and the HTTP request through response
 
 Rotating a verified signing key retains the previous key for five minutes. An unchanged refresh preserves the original deadline. At that instant only the active key signs new attempts.
 
-MaximumConcurrentDeliveries is a positive integer (default 8). Each publication uses a bounded worker pool. Concurrent publications on the same publisher share the attempt limit. Backoff releases the attempt slot while retaining the worker and message ID for that recipient.
+MaximumConcurrentDeliveries is a positive integer (default 8). Each publication uses a bounded worker pool. Concurrent publications on the same publisher share the attempt limit. The publisher starts fresh recipients before waiting on delayed retries. Each retry keeps its message ID and rechecks the activation, expiry and authorization. An unexpected recipient exception propagates after the remaining recipients finish. Caller cancellation stops pending work.
 
 PublishAsync waits for all selected subscriptions and discards individual results. PublishWithResultsAsync returns one terminal outcome per selected subscription in selection order, including attempt count, final response classification and skip or exhaustion reason. Expiry and delivery age also apply when the next retry would reach the limit. No matches produce an empty list. Cancellation and unexpected store or client exceptions propagate. Correlate the upstream event ID with SubscriptionId and MessageId in the outbox. Log only safe identifiers, status, counts and failure codes. Never log payloads, callback URLs or signing material.
 
