@@ -23,7 +23,7 @@ PACKAGE_IDS = {
 FRAMEWORKS = ("net8.0", "net10.0")
 NUGET_ORG = "https://api.nuget.org/v3/index.json"
 PROJECT_URL = "https://github.com/incursa/openai-mcp-dotnet"
-ICON = "package-icon.png"
+ICON = "icon.png"
 
 
 def write_json(path, value):
@@ -61,7 +61,8 @@ def check_package_page(archive, metadata, package_id):
         raise ValueError(f"{package_id} must link to the public project and Git repository.")
 
     if (metadata.findtext("{*}icon") != ICON or archive.namelist().count(ICON) != 1
-            or archive.read(ICON) != (ROOT / "assets" / ICON).read_bytes()):
+            or "package-icon.png" in archive.namelist()
+            or archive.read(ICON) != (ROOT / "NuGet" / ICON).read_bytes()):
         raise ValueError(f"{package_id} must embed and declare the Incursa package icon.")
 
     readme = metadata.findtext("{*}readme")

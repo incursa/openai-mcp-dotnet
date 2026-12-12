@@ -18,14 +18,14 @@ class PackagePageTests(unittest.TestCase):
             <metadata>
               <projectUrl>{URL}</projectUrl>
               <repository type="git" url="{URL}" />
-              <icon>package-icon.png</icon>
+              <icon>icon.png</icon>
               <readme>README.md</readme>
             </metadata>""")
         self.files = {
             "LICENSE": b"license",
             "NOTICE.md": b"notice",
             "README.md": (ROOT / "src" / PACKAGE / "README.md").read_bytes(),
-            "package-icon.png": (ROOT / "assets/package-icon.png").read_bytes(),
+            "icon.png": (ROOT / "NuGet/icon.png").read_bytes(),
         }
 
     def check(self):
@@ -38,14 +38,19 @@ class PackagePageTests(unittest.TestCase):
         self.check()
 
     def test_missing_incorrect_or_undeclared_icon(self):
-        original = self.files.pop("package-icon.png")
+        original = self.files.pop("icon.png")
         with self.assertRaisesRegex(ValueError, "icon"):
             self.check()
-        self.files["package-icon.png"] = b"placeholder"
+        self.files["icon.png"] = b"placeholder"
         with self.assertRaisesRegex(ValueError, "icon"):
             self.check()
-        self.files["package-icon.png"] = original
+        self.files["icon.png"] = original
         self.metadata.remove(self.metadata.find("icon"))
+        with self.assertRaisesRegex(ValueError, "icon"):
+            self.check()
+
+    def test_legacy_icon_is_not_packed_alongside_the_current_icon(self):
+        self.files["package-icon.png"] = b"old"
         with self.assertRaisesRegex(ValueError, "icon"):
             self.check()
 
