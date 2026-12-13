@@ -78,6 +78,7 @@ jobs:
         run: >-
           python3 eng/check-package-consumer.py --packages nupkgs
           --evidence artifacts/pack-evidence --expected-commit "$GITHUB_SHA"
+          --check-build-outputs --expected-version "$REQUESTED_PACKAGE_VERSION"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: nuget-packages${{ env.ARTIFACT_SUFFIX }}

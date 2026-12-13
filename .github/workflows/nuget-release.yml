@@ -1,14 +1,14 @@
-name: Build and publish public packages
+name: Qualify public NuGet packages
 
 on:
   workflow_dispatch:
     inputs:
       request_signed_promotion:
-        description: Request separate approval to promote the signed packages to public NuGet
+        description: Request signed promotion (blocked until inside-out qualification)
         type: boolean
         default: false
       sign_only:
-        description: Stage an attested signing request without publishing or tagging
+        description: Request signing only (blocked until inside-out qualification)
         type: boolean
         default: false
       package_version:
@@ -25,11 +25,30 @@ permissions:
 
 jobs:
   version:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       PACKAGE_VERSION: ${{ inputs.package_version }}
     steps:
+      - name: Require a fresh public dispatch on protected main
+        env:
+          PROTECTED: ${{ github.ref_protected }}
+          PRIVATE: ${{ github.event.repository.private }}
+          SIGN_ONLY: ${{ inputs.sign_only }}
+          PROMOTION: ${{ inputs.request_signed_promotion }}
+          SIGNED_ONLY: ${{ vars.SIGNED_RELEASES_ONLY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch || "$GITHUB_REPOSITORY_ID" != 1483686281 ||
+                "$GITHUB_REF" != refs/heads/main || "$PROTECTED:$PRIVATE:$GITHUB_RUN_ATTEMPT" != true:false:1 ]]; then
+            echo "::error::Use a fresh protected main dispatch in the public source repository."
+            exit 1
+          fi
+          case "$SIGN_ONLY:$PROMOTION" in
+            false:false) echo "Qualification only. No signing or publication." ;;
+            true:false|false:true) [[ "$SIGNED_ONLY" == true ]] || exit 1 ;;
+            *) echo "::error::Invalid or conflicting signing modes." ; exit 1 ;;
+          esac
       - name: Check the version
         shell: bash
         run: |
@@ -72,125 +91,17 @@ jobs:
         id: check
         run: python3 eng/verify-nuget-release.py check "$PACKAGE_VERSION" "$GITHUB_SHA"
 
-  publish:
-    if: inputs.sign_only != true && inputs.request_signed_promotion != true && vars.SIGNED_RELEASES_ONLY != 'true' && (toJSON(github.event.repository.private) == 'false' && github.ref == 'refs/heads/main')
-    needs: validate
-    runs-on: ubuntu-latest
-    environment: public-nuget-publish
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      PACKAGE_VERSION: ${{ inputs.package_version }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
-        with:
-          global-json-file: global.json
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: nuget-packages${{ needs.validate.outputs.artifact_suffix }}
-          path: nupkgs
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: pack-evidence${{ needs.validate.outputs.artifact_suffix }}
-          path: pack-evidence
-      - name: Verify the validated package set and check the public feed
-        id: check
-        run: python3 eng/verify-nuget-release.py check "$PACKAGE_VERSION" "$GITHUB_SHA"
-      - name: Request a short-lived nuget.org API key
-        id: nuget_login
-        if: steps.check.outputs.publish == 'true'
-        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
-        with:
-          user: McAravey
-      - name: Publish missing packages
-        if: steps.check.outputs.publish == 'true'
-        env:
-          NUGET_API_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
+      - name: Reject requests without a reviewed multi-package signing route
         run: |
-          while IFS= read -r package; do
-            dotnet nuget push "$package" --source https://api.nuget.org/v3/index.json \
-              --api-key "$NUGET_API_KEY" --no-symbols --skip-duplicate
-          done < "$RUNNER_TEMP/nuget-packages-to-push"
-
-  verify:
-    needs: [validate, publish]
-    runs-on: ubuntu-latest
-    env:
-      PACKAGE_VERSION: ${{ inputs.package_version }}
-      EVIDENCE_ARTIFACT: release-evidence-attempt-${{ github.run_attempt }}
-    outputs:
-      evidence_artifact: ${{ steps.artifact.outputs.name }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
-        with:
-          global-json-file: global.json
-          dotnet-version: |
-            8.0.x
-            10.0.x
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: nuget-packages${{ needs.validate.outputs.artifact_suffix }}
-          path: nupkgs
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: pack-evidence${{ needs.validate.outputs.artifact_suffix }}
-          path: pack-evidence
-      - name: Verify the public packages and clean consumers
-        run: python3 eng/verify-nuget-release.py wait "$PACKAGE_VERSION" "$GITHUB_SHA"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: ${{ !cancelled() && hashFiles('artifacts/release-evidence/release.json') != '' }}
-        with:
-          name: ${{ env.EVIDENCE_ARTIFACT }}
-          path: artifacts/release-evidence/
-          if-no-files-found: error
-      - name: Record the verification artifact name
-        id: artifact
-        run: echo "name=$EVIDENCE_ARTIFACT" >> "$GITHUB_OUTPUT"
-
-  tag:
-    if: inputs.sign_only != true && inputs.request_signed_promotion != true && vars.SIGNED_RELEASES_ONLY != 'true'
-    needs: verify
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      PACKAGE_VERSION: ${{ inputs.package_version }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: ${{ needs.verify.outputs.evidence_artifact }}
-          path: release-evidence
-      - name: Tag the published source
-        run: |
-          tag="v$PACKAGE_VERSION"
-          ref="refs/tags/$tag"
-          if git show-ref --verify --quiet "$ref"; then
-            if [[ "$(git cat-file -t "$ref")" != tag || "$(git rev-list -n 1 "$ref")" != "$GITHUB_SHA" ]]; then
-              echo "Existing tag $tag does not identify the released commit." >&2
-              exit 1
-            fi
-            exit 0
-          fi
-          printf 'Release %s\n\n' "$tag" > tag-message
-          cat release-evidence/release.json >> tag-message
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' tag -a "$tag" -F tag-message "$GITHUB_SHA"
-          git push origin "$ref"
+          echo "::error::This producer requires verified assembly signing before NuGet author signing. No live multi-package handoff is supported."
+          exit 1
 
   construct-nuget:
     if: >-
       github.event_name == 'workflow_dispatch' && (inputs.sign_only || inputs.request_signed_promotion) &&
       github.repository_id == '1483686281' && github.ref == 'refs/heads/main' &&
-      github.ref_protected && github.run_attempt == '1'
+      github.ref_protected && github.run_attempt == '1' && !github.event.repository.private &&
+      vars.SIGNED_RELEASES_ONLY == 'true' && needs.qualify-signing.result == 'success'
     needs: [validate, qualify-signing]
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -2,27 +2,29 @@
 
 Use a successful CI run's `nuget-packages` and `pack-evidence` artifacts to evaluate the Apache-2.0 packages. The build checks the three package IDs, embedded icon, package-specific README and absolute links, package notices, repository commit and dependency metadata, then builds clean .NET 8 and .NET 10 consumers. [Package consumption](private-installation.md)
 
-## Trusted publishing setup
+## Qualify a proposed version
 
-Complete the [publication review](open-source-release/publication-readiness-report.md) and obtain owner approval for repository visibility and the release version. Configure the `public-nuget-publish` GitHub environment to require a reviewer and restrict deployments to `main`. [GitHub environment protection](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+Use **Qualify public NuGet packages** on protected public main. Start a fresh dispatch with the approved stable version and leave both signing inputs off. A successful run qualifies unsigned inputs only. The producer cannot publish or create tags. Ordinary pull requests and pushes use CI without release authority.
 
-When the repository is public and ready to release, create a NuGet.org Trusted Publishing policy with package owner `Incursa`, provider GitHub Actions, repository owner `incursa`, repository `openai-mcp-dotnet`, workflow `nuget-release.yml`, and environment `public-nuget-publish`. Grant **Push new packages and package versions** for these exact IDs under the existing Incursa prefix reservation. [NuGet trusted publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)
+The release set consists of these three libraries at one version.
 
 - `Incursa.Mcp.Extensions.Events`
 - `Incursa.Mcp.Extensions.Events.AspNetCore`
 - `Incursa.OpenAI.Mcp.Extensions`
 
-## Release from `main`
+CI compares the complete archive inventory with the expected files. It checks each DLL and XML file against the corresponding Release output for `net8.0` and `net10.0`, plus the icon, license, notices and package documentation against the checkout. Review `assembly-inputs.json` alongside `commit.txt` and `SHA256SUMS` in `pack-evidence`. The input hashes identify all six assemblies and their enclosing packages. Each clean consumer must select and restore the corresponding compile asset byte for byte.
 
-Dispatch **Build and publish public packages** from `main` with the approved stable SemVer version. The workflow runs CI and creates the versioned packages and evidence. Publication requires a public repository and approval through `public-nuget-publish`.
+## Signing and approval boundary
 
-Before approving, review the build, test, package and dependency evidence for the run. The publish job checks the package hashes against that evidence and compares any existing public packages with the validated artifacts. It requests a short-lived NuGet.org credential only when packages are missing. An unexpected payload at the requested version fails the release.
+Signing and promotion requests fail before candidate construction. Neither an environment variable nor owner approval can substitute for a reviewed multi-package signing contract. A package-only signature leaves the embedded assemblies unsigned. Never submit a CI archive or its inventory directly to a signing queue or feed.
 
-The separate `verify` job checks the repository signatures and compares the public payloads with the CI artifacts. It then restores exact versions from NuGet.org into fresh package and HTTP caches and builds .NET 8 and .NET 10 consumers. The job uploads `release-evidence-attempt-<attempt>` with the source SHA, version, feed, CI and public SHA-256 digests, and verification outcomes. The `tag` job runs after verification succeeds and embeds `release.json` in the annotated version tag.
+A live handoff requires central authorization for this repository, workflow and package set. It must bind the attested archive to the originating run, attempt, revision and reviewed assembly paths. All six managed libraries must be signed and verified before author signing the rebuilt packages. Require independent verification of the final member and package signatures, timestamps, signer identities and permitted byte changes. Recheck consumers against the final hashes. Unsigned input hashes cannot serve as final release evidence.
 
-## Recover after publication
+Keep sign-only qualification separate from promotion. Promotion requires an explicit owner review of the attested request in `public-nuget-publish` and separate approval and verification of the signed outputs by the central publisher. Missing verification, partial batches and ambiguous approval must stop promotion.
 
-If `publish` succeeded and `verify` timed out, wait for propagation and use **Re-run failed jobs** on the original workflow run. This reruns verification and tagging against the same commit and CI artifacts without requesting a publish credential. If only `tag` failed, retry it from the same run after checking the tag failure. A conflicting tag requires maintainer review.
+## Recover a historical repository-signed release
+
+The following readback procedure compares original package payloads with repository-signed copies. Use it only for historical releases that did not transform embedded assemblies.
 
 Save the original `nuget-packages` and `pack-evidence` artifacts if recovery might outlast their retention. For an older run without a separate `verify` job, or when GitHub can no longer rerun the jobs, extract those artifacts and run the current verifier with the original version and full source SHA. Use the .NET SDKs configured in CI.
 
