@@ -123,10 +123,10 @@ def main(argv=None):
         downloads = Path(folder)
         if args.mode == "check":
             missing = verify_published(paths, downloads, report, attempts=1)
-            destination = Path(os.environ["RUNNER_TEMP"]) / "nuget-packages-to-push"
-            destination.write_text("".join(f"{package.as_posix()}\n" for package in missing), encoding="utf-8")
+            if len(missing) != len(paths):
+                raise ValueError("The batch version must be unused across all package IDs.")
             with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
-                print(f"publish={'true' if missing else 'false'}", file=output)
+                print("qualified=" + json.dumps(actual_hashes, sort_keys=True), file=output)
             return
 
         args.release_evidence.mkdir(parents=True, exist_ok=True)

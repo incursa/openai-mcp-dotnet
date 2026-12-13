@@ -1,0 +1,75 @@
+{
+  "repository": "incursa/openai-mcp-dotnet",
+  "workflow": ".github/workflows/nuget-release.yml",
+  "job": "construct-nuget",
+  "authors": "Incursa",
+  "packages": [
+    {
+      "id": "Incursa.Mcp.Extensions.Events",
+      "project": "src/Incursa.Mcp.Extensions.Events/Incursa.Mcp.Extensions.Events.csproj",
+      "members": [
+        {
+          "path": "lib/net8.0/Incursa.Mcp.Extensions.Events.dll",
+          "framework": "net8.0",
+          "assembly": "Incursa.Mcp.Extensions.Events",
+          "role": "library"
+        },
+        {
+          "path": "lib/net10.0/Incursa.Mcp.Extensions.Events.dll",
+          "framework": "net10.0",
+          "assembly": "Incursa.Mcp.Extensions.Events",
+          "role": "library"
+        }
+      ],
+      "assets": [
+        "LICENSE",
+        "NOTICE.md"
+      ]
+    },
+    {
+      "id": "Incursa.Mcp.Extensions.Events.AspNetCore",
+      "project": "src/Incursa.Mcp.Extensions.Events.AspNetCore/Incursa.Mcp.Extensions.Events.AspNetCore.csproj",
+      "members": [
+        {
+          "path": "lib/net8.0/Incursa.Mcp.Extensions.Events.AspNetCore.dll",
+          "framework": "net8.0",
+          "assembly": "Incursa.Mcp.Extensions.Events.AspNetCore",
+          "role": "library"
+        },
+        {
+          "path": "lib/net10.0/Incursa.Mcp.Extensions.Events.AspNetCore.dll",
+          "framework": "net10.0",
+          "assembly": "Incursa.Mcp.Extensions.Events.AspNetCore",
+          "role": "library"
+        }
+      ],
+      "assets": [
+        "LICENSE",
+        "NOTICE.md"
+      ]
+    },
+    {
+      "id": "Incursa.OpenAI.Mcp.Extensions",
+      "project": "src/Incursa.OpenAI.Mcp.Extensions/Incursa.OpenAI.Mcp.Extensions.csproj",
+      "members": [
+        {
+          "path": "lib/net8.0/Incursa.OpenAI.Mcp.Extensions.dll",
+          "framework": "net8.0",
+          "assembly": "Incursa.OpenAI.Mcp.Extensions",
+          "role": "library"
+        },
+        {
+          "path": "lib/net10.0/Incursa.OpenAI.Mcp.Extensions.dll",
+          "framework": "net10.0",
+          "assembly": "Incursa.OpenAI.Mcp.Extensions",
+          "role": "library"
+        }
+      ],
+      "assets": [
+        "LICENSE",
+        "NOTICE.md"
+      ]
+    }
+  ],
+  "repository_id": 1483686281
+}

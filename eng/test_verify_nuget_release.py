@@ -119,18 +119,21 @@ class VerifyNuGetReleaseTests(unittest.TestCase):
         self.sleep.assert_called_once_with(10)
         self.assertEqual(self.report()["outcome"], "passed")
 
-    def test_already_published_does_not_request_a_push(self):
-        self.invoke("check")
-        self.assertEqual(self.output.read_text(), "publish=false\n")
-        self.assertEqual((self.root / "nuget-packages-to-push").read_text(), "")
-        self.assertEqual(self.run_command.call_count, len(self.files))
+    def test_only_an_entirely_new_batch_can_be_qualified(self):
+        for name in list(self.feed):
+            with self.subTest(existing=len(self.feed)):
+                with self.assertRaisesRegex(ValueError, "unused across all package IDs"):
+                    self.invoke("check")
+                self.assertFalse(self.output.exists())
+            del self.feed[name]
 
-    def test_partial_publication_requests_only_the_missing_package(self):
-        package = next(iter(self.files.values()))
-        del self.feed[package.name.lower()]
         self.invoke("check")
-        self.assertEqual(self.output.read_text(), "publish=true\n")
-        self.assertEqual((self.root / "nuget-packages-to-push").read_text(), f"{package.as_posix()}\n")
+        key, value = self.output.read_text().strip().split("=", 1)
+        self.assertEqual(key, "qualified")
+        self.assertEqual(json.loads(value), {
+            path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in self.files.values()
+        })
+        self.assertFalse((self.root / "nuget-packages-to-push").exists())
 
     def test_different_public_payload_blocks_publication(self):
         package = next(iter(self.files.values()))

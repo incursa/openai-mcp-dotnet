@@ -1,4 +1,5 @@
 """Run only local dispatch checks. No Actions identity or signing service is needed."""
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -15,7 +16,7 @@ def invoke(script, **overrides):
                   GITHUB_REF="refs/heads/main", GITHUB_RUN_ATTEMPT="1", PROTECTED="true", PRIVATE="false",
                   SIGN_ONLY="false", PROMOTION="false", SIGNED_ONLY="true")
     return subprocess.run([BASH, "--noprofile", "--norc", "-c", dedent(script)],
-                          env={**os.environ, **inputs, **overrides}, capture_output=True).returncode
+                          env={**os.environ, **inputs, **overrides}, cwd=ROOT, capture_output=True).returncode
 
 
 class ReleaseBoundaryTests(unittest.TestCase):
@@ -32,6 +33,28 @@ class ReleaseBoundaryTests(unittest.TestCase):
             self.assertEqual(invoke(script, **{mode: "true"}), 0)
             for flag in ("", "false"):
                 self.assertNotEqual(invoke(script, SIGNED_ONLY=flag, **{mode: "true"}), 0)
+
+    def test_checks_are_pinned_before_construction_and_readback_precedes_approval(self):
+        construct = WORKFLOW.split("  construct-nuget:", 1)[1]
+        checks, execution = construct.split("run: python3 -I .github/signing/prepare-nuget.py")
+        self.assertIn("ref: ${{ github.sha }}", checks)
+        self.assertIn("persist-credentials: false", checks)
+        self.assertIn("QUALIFIED: ${{ needs.qualify-signing.outputs.qualified }}", checks)
+        self.assertIn("sha256sum --check --strict", checks)
+        pins = checks.split("        run: |", 1)[1].split("      - name: Bind", 1)[0]
+        self.assertEqual(invoke(pins), 0)
+        self.assertNotEqual(invoke(pins.replace("  .github/signing/producer_guard.py", "  missing.py")), 0)
+        for name in ("producer_guard.py", "producer_batch_guard.py", "producer-profile.json"):
+            path = ".github/signing/" + name
+            self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest() + "  " + path, checks)
+        steps = ["uses: actions/upload-artifact@", "uses: actions/attest@",
+                 "SOURCE_ARTIFACT: ${{ steps.request.outputs.artifact-id }}",
+                 "SOURCE_DIGEST: ${{ steps.request.outputs.artifact-digest }}",
+                 "python3 -I -B .github/signing/producer_batch_guard.py candidate",
+                 "DESTINATION: ${{ steps.verified.outputs.destination }}", "GITHUB_STEP_SUMMARY",
+                 "  approve-signed-promotion:"]
+        positions = [execution.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
 
     def test_no_package_only_or_unsigned_release(self):
         for forbidden in ("NuGet/login@", "nuget push", "git push", "contents: write", "continue-on-error:"):

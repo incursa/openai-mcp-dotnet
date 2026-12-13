@@ -1,0 +1,2 @@
+.github/signing/producer*.py text eol=lf
+.github/signing/producer-profile.json text eol=lf
