@@ -131,6 +131,64 @@ public sealed class ContractValidationTests
         Should.Throw<ArgumentOutOfRangeException>(() => OpenAiSettingsSchema.CreateObject(properties));
     }
 
+    [Theory]
+    [InlineData("number")]
+    [InlineData("integer")]
+    public void ManualNumericConstraintsPreserveValidNumbers(string type)
+    {
+        var property = new JsonObject { ["title"] = "Count", ["type"] = type, ["minimum"] = -2, ["maximum"] = 5e100 };
+        foreach (JsonNode step in new JsonNode[] { 1, 1L, 1.5f, 0.25d, 0.1m, JsonNode.Parse("1e-40")! })
+        {
+            property["multipleOf"] = step;
+            var schema = OpenAiSettingsSchema.CreateObject(new Dictionary<string, JsonObject> { ["count"] = property });
+            JsonNode.DeepEquals(schema["properties"]!["count"], property).ShouldBeTrue();
+        }
+    }
+
+    [Theory]
+    [InlineData("minimum")]
+    [InlineData("maximum")]
+    [InlineData("multipleOf")]
+    public void ManualNumericConstraintsRejectMalformedValuesEvenWithoutOtherBounds(string name)
+    {
+        foreach (JsonNode? value in new JsonNode?[] { null, true, "2", new JsonArray(), new JsonObject(), double.NaN, float.PositiveInfinity, JsonNode.Parse("1e999") })
+        {
+            var property = new JsonObject { ["title"] = "Count", ["type"] = "number", [name] = value };
+            Should.Throw<ArgumentException>(() => OpenAiSettingsSchema.CreateObject(new Dictionary<string, JsonObject> { ["count"] = property }))
+                .Message.ShouldContain(name);
+        }
+    }
+
+    [Theory]
+    [InlineData("2e100", "1e100")]
+    [InlineData("-1e100", "-2e100")]
+    [InlineData("1e-40", "0")]
+    [InlineData("1000000000000000000000000000001", "1e30")]
+    [InlineData("1.00000000000000000000000000001", "1")]
+    public void ManualNumericConstraintsRejectInvertedBoundsWithoutRounding(string minimum, string maximum)
+    {
+        var property = new JsonObject
+        {
+            ["title"] = "Limit",
+            ["type"] = "number",
+            ["minimum"] = JsonNode.Parse(minimum),
+            ["maximum"] = JsonNode.Parse(maximum),
+        };
+        var properties = new Dictionary<string, JsonObject> { ["limit"] = property };
+        Should.Throw<ArgumentOutOfRangeException>(() => OpenAiSettingsSchema.CreateObject(properties));
+        property["maximum"] = JsonNode.Parse(minimum);
+        Should.NotThrow(() => OpenAiSettingsSchema.CreateObject(properties));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-2)]
+    public void ManualNumericConstraintsRejectNonPositiveSteps(int step)
+    {
+        var property = new JsonObject { ["title"] = "Count", ["type"] = "integer", ["multipleOf"] = step };
+        Should.Throw<ArgumentOutOfRangeException>(() => OpenAiSettingsSchema.CreateObject(new Dictionary<string, JsonObject> { ["count"] = property }));
+    }
+
     [Fact]
     public void SettingsUpdatesAcceptConstructedAndParsedScalars()
     {
