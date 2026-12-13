@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import tempfile
 from urllib.parse import urlsplit
@@ -82,6 +83,53 @@ def check_package_page(archive, metadata, package_id):
             path = url.path.removeprefix(urlsplit(PROJECT_URL).path + "/blob/main/")
             if not (ROOT / path).is_file():
                 raise ValueError(f"{package_id} README links to a missing source file: {target}")
+
+
+def check_build_outputs(package_dir, packages, expected_version, root=ROOT):
+    """Compare the complete unsigned batch to the Release outputs before consumer restore."""
+    versions = {item["version"] for item in packages.values()}
+    if len(versions) != 1 or (expected_version and versions != {expected_version}):
+        raise ValueError("Expected one matching version across all packages.")
+    version, = versions
+    expected = {f"{identity}.{version}.nupkg" for identity in PACKAGE_IDS}
+    if set(packages) != PACKAGE_IDS or {p.name for p in package_dir.iterdir()} != expected:
+        raise ValueError("Expected exactly the three library packages.")
+    evidence = []
+    for identity in sorted(PACKAGE_IDS):
+        path = package_dir / f"{identity}.{version}.nupkg"
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"Expected a regular package file: {path.name}")
+        project = root / "src" / identity
+        members = {"[Content_Types].xml", "_rels/.rels", identity + ".nuspec",
+                   "package/services/metadata/core-properties/nuget.psmdcp"}
+        sources = {"LICENSE": root / "LICENSE", "NOTICE.md": root / "NOTICE.md",
+                   "README.md": project / "README.md", ICON: root / "NuGet" / ICON}
+        for framework in FRAMEWORKS:
+            for extension in ("dll", "xml"):
+                name = f"{identity}.{extension}"
+                sources[f"lib/{framework}/{name}"] = project / "bin" / "Release" / framework / name
+
+        with zipfile.ZipFile(path) as archive:
+            if (sorted(archive.namelist()) != sorted(members | sources.keys()) or archive.comment or
+                    any(item.filename != item.orig_filename or not item.file_size or item.extra or item.comment
+                        or stat.S_IFMT(item.external_attr >> 16) not in (0, stat.S_IFREG)
+                        for item in archive.infolist())):
+                raise ValueError(f"Unexpected unsigned member inventory in {path.name}")
+            metadata, = ET.fromstring(archive.read(identity + ".nuspec")).findall("{*}metadata")
+            for key, value in (("id", identity), ("version", version), ("authors", "Incursa")):
+                entry, = metadata.findall("{*}" + key)
+                if entry.text != value:
+                    raise ValueError(f"Unexpected {key} in {path.name}")
+            outputs = {}
+            for member, source in sources.items():
+                data = archive.read(member)
+                if data != source.read_bytes():
+                    raise ValueError(f"Packed member differs from its build input: {member}")
+                if member.endswith(".dll"):
+                    outputs[member] = hashlib.sha256(data).hexdigest()
+            evidence.append({"project": f"src/{identity}/{identity}.csproj", "package": path.name,
+                             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "assemblies": outputs})
+    return evidence
 
 
 def inspect_packages(package_dir, evidence_dir, expected_commit):
@@ -184,6 +232,17 @@ internal static class PackageReferences
 """, encoding="utf-8")
 
 
+def check_compile_asset(assets, cache, archive_path, package_id, version, framework):
+    key = f"{package_id}/{version}"
+    member = f"lib/{framework}/{package_id}.dll"
+    if set(assets["targets"][framework][key]["compile"]) != {member}:
+        raise ValueError(f"Unexpected compile asset for {key} on {framework}")
+    restored = cache / assets["libraries"][key]["path"] / member
+    with zipfile.ZipFile(archive_path) as archive:
+        if restored.read_bytes() != archive.read(member):
+            raise ValueError(f"Restored assembly differs from {archive_path.name}: {member}")
+
+
 def verify_consumer(package_dir, evidence_dir, packages, framework, public_feed):
     # Leave room for NuGet's generated HTTP cache names on Windows.
     with tempfile.TemporaryDirectory(prefix="mcp-") as folder:
@@ -210,6 +269,10 @@ def verify_consumer(package_dir, evidence_dir, packages, framework, public_feed)
             cwd=project_dir, env=env, check=True,
         )
         assets = json.loads((project_dir / "obj/project.assets.json").read_text(encoding="utf-8"))
+        for package_id, package in packages.items():
+            version = package["version"]
+            check_compile_asset(assets, project_dir / "packages", package_dir / f"{package_id}.{version}.nupkg",
+                                package_id, version, framework)
         write_json(evidence_dir / f"resolved-{framework}.json", sorted(assets["targets"][framework]))
 
 
@@ -217,10 +280,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--packages", type=Path, help="verify existing .nupkg files instead of packing")
     parser.add_argument("--evidence", type=Path, help="directory for the package verification evidence")
+    parser.add_argument("--check-build-outputs", action="store_true",
+                        help="check the unsigned batch against this checkout's Release build")
+    parser.add_argument("--expected-version", help="require this exact build version when checking outputs")
     parser.add_argument("--expected-commit", help="require this full Git SHA in package metadata")
     parser.add_argument("--public-feed", action="store_true",
                         help="restore from nuget.org and compare against the supplied signed packages")
     args = parser.parse_args()
+    if args.check_build_outputs and args.public_feed:
+        parser.error("Build output comparison requires the unsigned archives.")
+    if args.expected_version and not args.check_build_outputs:
+        parser.error("--expected-version requires --check-build-outputs")
     if args.public_feed and args.packages is None:
         parser.error("--public-feed requires --packages")
 
@@ -243,6 +313,9 @@ def main():
         )
 
     packages = inspect_packages(package_dir, evidence_dir, args.expected_commit)
+    if args.check_build_outputs:
+        outputs = check_build_outputs(package_dir, packages, args.expected_version)
+        write_json(evidence_dir / "assembly-inputs.json", outputs)
     for framework in FRAMEWORKS:
         verify_consumer(package_dir, evidence_dir, packages, framework, args.public_feed)
     print(f"Verified packages in {package_dir}. Evidence: {evidence_dir}")
