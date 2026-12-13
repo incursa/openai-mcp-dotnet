@@ -45,6 +45,12 @@ Browser-host operations remain in the official `@modelcontextprotocol/ext-apps` 
 
 Live ChatGPT behavior is unverified. [Reference registration](https://github.com/incursa/openai-mcp-dotnet/blob/main/samples/Incursa.OpenAI.Mcp.ReferenceApp/ReferenceMcpRegistration.cs) · [Local discovery evidence](https://github.com/incursa/openai-mcp-dotnet/blob/main/docs/evidence/discovery.md)
 
+## Numeric settings
+
+`OpenAiSettingsSchema.CreateObject` validates each supplied `minimum`, `maximum` and `multipleOf` on number and integer properties. Omit unused constraints. Explicit nulls, quoted numbers, nonnumeric values and non-finite numbers are invalid. Steps must be positive. Either bound can stand alone and equal bounds are valid.
+
+Parsed and programmatically created numbers keep their JSON representation. Bounds are ordered by their decimal digits and exponent, so large values and closely spaced values cannot silently collapse to the same bound. Use finite numbers with a signed 32-bit exponent.
+
 ## Resource writes and compatibility
 
 Resource writes round-trip through `OpenAiMcpJson.Default`. Specify a URI and exactly one of text or base64 blob. Saved and conflict results require a nonblank etag alone. A too-large result requires only a positive integer maxBytes.

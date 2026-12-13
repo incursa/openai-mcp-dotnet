@@ -233,6 +233,48 @@ public sealed class EventWebhookDeliveryClientTests
         signatures.ShouldBe(1);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Expiry_after_signing_stops_the_http_request(bool verified, bool explicitId)
+    {
+        var requests = 0;
+        await using var app = await ListenAsync(_ =>
+        {
+            Interlocked.Increment(ref requests);
+            return Task.CompletedTask;
+        });
+        var subscription = CreateSubscription(verified, Now.AddTicks(1)) with { CallbackUrl = new Uri(app.Urls.Single()) };
+        var clock = new SigningClock();
+        var protector = new SigningProtector(() => clock.KeyRead = true);
+        var client = CreateClient(clock, new TestEndpointValidator(), protector);
+        var result = explicitId
+            ? await client.DeliverAsync(subscription, Envelope, "msg_1", TestContext.Current.CancellationToken)
+            : await client.DeliverAsync(subscription, Envelope, TestContext.Current.CancellationToken);
+
+        result.ShouldBe(new EventDeliveryResult(false, false, EventDeliveryFailureKind.SubscriptionExpired));
+        requests.ShouldBe(0);
+    }
+
+    private sealed class SigningClock : IEventClock
+    {
+        private bool timestampIssued;
+
+        public bool KeyRead { get; set; }
+
+        public DateTimeOffset UtcNow
+        {
+            get
+            {
+                var now = timestampIssued ? Now.AddTicks(1) : Now;
+                timestampIssued = KeyRead;
+                return now;
+            }
+        }
+    }
+
     private sealed class SigningProtector(Action? onRead = null) : IEventSecretProtector
     {
         public string Protect(string secret) => throw new NotSupportedException();

@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -65,7 +66,7 @@ public sealed record OpenAiSettingsUpdateArguments(
         }
     }
 
-    private static bool IsSupportedNumber(JsonValue value)
+    internal static bool IsSupportedNumber(JsonValue value)
     {
         // Parsed numbers support double extraction. Constructed values retain their original numeric type.
         if (value.TryGetValue<double>(out var number))
@@ -209,31 +210,62 @@ public static class OpenAiSettingsSchema
             throw new ArgumentOutOfRangeException(nameof(property), "String length bounds are invalid.");
         }
 
-        if (type is "number" or "integer" &&
-            property["minimum"] is JsonValue minimum &&
-            property["maximum"] is JsonValue maximum &&
-            GetNumericBound(minimum) > GetNumericBound(maximum))
+        if (type is "number" or "integer")
         {
-            throw new ArgumentOutOfRangeException(nameof(property), "Numeric bounds are invalid.");
+            var minimum = ReadConstraint(property, "minimum");
+            var maximum = ReadConstraint(property, "maximum");
+            if (minimum is { } lower && maximum is { } upper && lower.CompareTo(upper) > 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(property), "Numeric bounds are invalid.");
+            }
         }
 
-        var multipleOf = property["multipleOf"]?.GetValue<decimal>();
-        if (multipleOf <= 0)
+        if (ReadConstraint(property, "multipleOf") is { Sign: <= 0 })
         {
             throw new ArgumentOutOfRangeException(nameof(property), "multipleOf must be positive.");
         }
     }
 
-    private static decimal? GetNumericBound(JsonValue value)
+    private static NumericConstraint? ReadConstraint(JsonObject property, string name)
     {
-        if (value.TryGetValue<decimal>(out var bound))
+        if (!property.TryGetPropertyValue(name, out var node))
         {
-            return bound;
+            return null;
         }
 
-        // CreateObject also accepts properties constructed with other numeric types.
-        return value.GetValueKind() == JsonValueKind.Number && JsonSerializer.SerializeToElement(value).TryGetDecimal(out bound)
-            ? bound
-            : null;
+        if (node is not JsonValue value || !OpenAiSettingsUpdateArguments.IsSupportedNumber(value))
+        {
+            throw new ArgumentException($"{name} must be a finite JSON number.", nameof(property));
+        }
+
+        // Compare the wire digits. Converting to decimal or double can round distinct bounds to the same value.
+        var text = value.ToJsonString();
+        var sign = text[0] == '-' ? -1 : 1;
+        var parts = text.TrimStart('-').Split(['e', 'E']);
+        var exponent = 0;
+        if (parts.Length == 2 && !int.TryParse(parts[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out exponent))
+        {
+            throw new ArgumentOutOfRangeException(nameof(property), $"{name} has an unsupported exponent.");
+        }
+
+        var point = parts[0].IndexOf('.');
+        var fractionLength = point < 0 ? 0 : parts[0].Length - point - 1;
+        var digits = parts[0].Replace(".", string.Empty, StringComparison.Ordinal).TrimStart('0');
+        return digits.Length == 0
+            ? new NumericConstraint(0, 0, string.Empty)
+            : new NumericConstraint(sign, (long)exponent + digits.Length - fractionLength, digits.TrimEnd('0'));
+    }
+
+    private readonly record struct NumericConstraint(int Sign, long Order, string Digits)
+    {
+        public int CompareTo(NumericConstraint other)
+        {
+            if (Sign != other.Sign)
+            {
+                return Sign.CompareTo(other.Sign);
+            }
+
+            return Sign * (Order != other.Order ? Order.CompareTo(other.Order) : string.CompareOrdinal(Digits, other.Digits));
+        }
     }
 }

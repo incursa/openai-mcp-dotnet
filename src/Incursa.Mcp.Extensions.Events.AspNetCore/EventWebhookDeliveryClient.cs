@@ -168,6 +168,13 @@ public sealed class EventWebhookDeliveryClient : IEventWebhookDeliveryClient
             request.Headers.TryAddWithoutValidation("webhook-signature", headers.Signature);
             request.Headers.TryAddWithoutValidation(EventProtocolConstants.SubscriptionIdHeader, subscription.Id);
 
+            // Signing and request construction can consume the last part of the subscription lifetime.
+            budget.Token.ThrowIfCancellationRequested();
+            if (subscription.ExpiresAt <= clock.UtcNow)
+            {
+                return new(false, false, EventDeliveryFailureKind.SubscriptionExpired);
+            }
+
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token).ConfigureAwait(false);
             var status = (int)response.StatusCode;
             if (status is >= 200 and < 300)
