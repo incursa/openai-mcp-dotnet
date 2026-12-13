@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 
 ENV = os.environ
 MANIFEST = "release-manifest.json"
-VERSION = r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?"
+VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 FILE = r"[A-Za-z0-9][A-Za-z0-9._+-]{0,180}"
 
 
@@ -93,8 +93,9 @@ def prepare(source, target, kind, identities, limit):
         path.rename(output)
         items.append({"file": output.name, "metadata": metadata, "sha256": digest(output)})
     require(not expected and len(versions) == 1, "Missing payloads or mixed versions")
-    requested = ENV.get("REQUESTED_VERSION", "").strip().removeprefix("v")
-    require(not requested or requested in versions, "Package differs from the requested version")
+    require(ENV["REQUESTED_VERSION"] in versions, "Package differs from the requested version")
+    require(json.loads(ENV["QUALIFIED"]) == {row["file"]: row["sha256"] for row in items},
+            "Candidate bytes differ from the qualified batch")
     if (source / MANIFEST).exists():
         qualified = json.loads((source / MANIFEST).read_text(encoding="utf-8-sig"))
         require(qualified["artifactKind"] == kind
@@ -113,9 +114,10 @@ def prepare(source, target, kind, identities, limit):
         "createdAt": datetime.now(timezone.utc).isoformat(), "artifacts": items,
         "artifactMetadata": {}, "evidence": [],
     }
-    if ENV.get("PROMOTION") == "true":
-        require(ENV.get("SIGN_ONLY") == "false" and ENV.get("SIGNED_ONLY") == "true",
-                "Promotion requires explicit cutover and cannot be combined with sign-only")
+    require(ENV.get("SIGNED_ONLY") == "true" and
+            (ENV.get("SIGN_ONLY"), ENV.get("PROMOTION")) in {("true", "false"), ("false", "true")},
+            "An explicit signed-only request with one destination is required")
+    if ENV["PROMOTION"] == "true":
         manifest["artifactMetadata"]["publicationDestination"] = "public"
     (target / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     require(sum(p.stat().st_size for p in target.iterdir()) <= limit, "Candidate exceeds size limit")
@@ -124,14 +126,20 @@ def prepare(source, target, kind, identities, limit):
 def main():
     kind = ENV["PROFILE"]
     require(kind == "nuget-packages", "Unexpected signing profile")
-    limit = 1024 ** 3
+    profile = json.loads(Path(__file__).with_name("producer-profile.json").read_bytes())
+    require(ENV["GITHUB_REPOSITORY"] == profile["repository"]
+            and ENV["GITHUB_REPOSITORY_ID"] == str(profile["repository_id"]), "Unexpected batch repository")
+    identities = [p["id"] for p in profile["packages"]]
+    limit = 128 * 1024 ** 2
     with TemporaryDirectory(dir=ENV["RUNNER_TEMP"]) as tmp:
         root = Path(tmp)
         archive = download(root, limit)
         source = root / "payload"
         source.mkdir()
         unpack(archive, source, limit)
-        prepare(source, Path(ENV["RUNNER_TEMP"]) / "candidate", kind, json.loads(ENV["IDENTITIES"]), limit)
+        staged = root / "staged"
+        prepare(source, staged, kind, identities, limit)
+        staged.rename(Path(ENV["RUNNER_TEMP"]) / "candidate")
 
 
 def payloads(source, expected):
@@ -151,6 +159,10 @@ def payloads(source, expected):
             [node] = xml.fromstring(data).findall("{*}metadata")
             require(len(node.findall("{*}id")) == len(node.findall("{*}version")) == 1,
                     "Ambiguous package identity")
+            [repository] = node.findall("{*}repository")
+            require(repository.get("type") == "git"
+                    and repository.get("url") == "https://github.com/" + ENV["GITHUB_REPOSITORY"]
+                    and repository.get("commit") == ENV["GITHUB_SHA"], "Unexpected package source")
             package_id = node.findtext("{*}id")
             version = node.findtext("{*}version")
             require(path.name == f"{package_id}.{version}.nupkg", "Package identity mismatch")

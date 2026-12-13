@@ -66,6 +66,8 @@ jobs:
   qualify-signing:
     if: (inputs.sign_only || inputs.request_signed_promotion) && github.ref == 'refs/heads/main' && github.ref_protected && !github.event.repository.private
     needs: validate
+    outputs:
+      qualified: ${{ steps.check.outputs.qualified }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -116,7 +118,17 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          ref: ${{ github.sha }}
           sparse-checkout: .github/signing
+      - name: Verify the pinned producer checks and ownership record
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --check --strict <<'SUMS'
+          d973c121ac349b3bd5c93f6bad8a47ede5f831e36707ff364e8bee8121cee269  .github/signing/producer_guard.py
+          8f2a6a8e749f8fd01024e775a31589f4e220e55522e38b91a32f106aa058e6f1  .github/signing/producer_batch_guard.py
+          274cd58d2d7023330bec415b3e0d359118da90f87b1a4fdc08f45558bdfcff8e  .github/signing/producer-profile.json
+          SUMS
       - name: Bind the qualified payloads to this run
         env:
           GH_TOKEN: ${{ github.token }}
@@ -126,7 +138,7 @@ jobs:
           SIGN_ONLY: ${{ inputs.sign_only }}
           SIGNED_ONLY: ${{ vars.SIGNED_RELEASES_ONLY }}
           BUILD_ARTIFACT: nuget-packages${{ needs.validate.outputs.artifact_suffix }}
-          IDENTITIES: '["Incursa.Mcp.Extensions.Events", "Incursa.Mcp.Extensions.Events.AspNetCore", "Incursa.OpenAI.Mcp.Extensions"]'
+          QUALIFIED: ${{ needs.qualify-signing.outputs.qualified }}
         run: python3 -I .github/signing/prepare-nuget.py
       - name: Upload the immutable request
         id: request
@@ -142,19 +154,40 @@ jobs:
         with:
           subject-name: ${{ env.CANDIDATE }}.zip
           subject-digest: sha256:${{ steps.request.outputs.artifact-digest }}
+      - name: Read back the attested batch and verify dispatch intent
+        id: verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNED_ONLY: ${{ vars.SIGNED_RELEASES_ONLY }}
+          SOURCE_ARTIFACT: ${{ steps.request.outputs.artifact-id }}
+          SOURCE_DIGEST: ${{ steps.request.outputs.artifact-digest }}
+        run: python3 -I -B .github/signing/producer_batch_guard.py candidate
       - name: Record operator handoff after attestation
         env:
+          MODE: ${{ steps.verified.outputs.mode }}
+          DESTINATION: ${{ steps.verified.outputs.destination }}
+          BINDING: ${{ steps.verified.outputs.profile }}
+          VERSION: ${{ steps.verified.outputs.version }}
+          REQUESTED_VERSION: ${{ inputs.package_version }}
+          SIGN_ONLY: ${{ inputs.sign_only }}
+          PROMOTION: ${{ inputs.request_signed_promotion }}
           ARTIFACT_ID: ${{ steps.request.outputs.artifact-id }}
           DIGEST: ${{ steps.request.outputs.artifact-digest }}
         run: |
           set -euo pipefail
+          [[ "$VERSION" == "$REQUESTED_VERSION" && "$BINDING" == 588fa26f7adbc61ec4b560cb2b893be1a195af480b8ef95ea3780ea9190c3a79 ]]
+          case "$SIGN_ONLY:$PROMOTION:$MODE:$DESTINATION" in
+            true:false:sign-only:sign-only|false:true:request-signed-promotion:public) ;;
+            *) exit 1 ;;
+          esac
           [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ && "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
           {
             echo '### Signing candidate'
             echo 'Wait for the entire run, including any promotion approval, to succeed before submission.'
-            jq -r '"Destination: " + (.artifactMetadata.publicationDestination // "sign-only")' "$RUNNER_TEMP/candidate/release-manifest.json"
-            destination=$(jq -er '.artifactMetadata.publicationDestination // "sign-only"' "$RUNNER_TEMP/candidate/release-manifest.json")
-            jq -cn --arg source_repository "$GITHUB_REPOSITORY" --arg destination "$destination" \
+            echo "Version: $VERSION"
+            echo "Profile: $BINDING"
+            echo "Destination: $DESTINATION"
+            jq -cn --arg source_repository "$GITHUB_REPOSITORY" --arg destination "$DESTINATION" \
               --arg source_run "$GITHUB_RUN_ID" --arg source_attempt "$GITHUB_RUN_ATTEMPT" \
               --arg source_artifact "$ARTIFACT_ID" --arg source_digest "$DIGEST" \
               '{$source_repository,$source_run,$source_attempt,$source_artifact,$source_digest,$destination}'

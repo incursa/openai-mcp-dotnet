@@ -79,6 +79,9 @@ jobs:
           python3 eng/check-package-consumer.py --packages nupkgs
           --evidence artifacts/pack-evidence --expected-commit "$GITHUB_SHA"
           --check-build-outputs --expected-version "$REQUESTED_PACKAGE_VERSION"
+      - name: Exercise batch handoff offline with the qualified packages
+        if: env.REQUESTED_PACKAGE_VERSION != ''
+        run: python3 -B eng/test_batch_handoff.py nupkgs "$REQUESTED_PACKAGE_VERSION" "$GITHUB_SHA"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: nuget-packages${{ env.ARTIFACT_SUFFIX }}
