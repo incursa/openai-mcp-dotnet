@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       request_signed_promotion:
-        description: Request signed promotion (blocked until inside-out qualification)
+        description: Request protected public promotion of 1.0.1
         type: boolean
         default: false
       sign_only:
-        description: Request signing only (blocked until inside-out qualification)
+        description: Leave false (sign-only dispatches are disabled)
         type: boolean
         default: false
       package_version:
@@ -33,6 +33,8 @@ jobs:
         env:
           PROTECTED: ${{ github.ref_protected }}
           PRIVATE: ${{ github.event.repository.private }}
+          FORK: ${{ github.event.repository.fork }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           SIGN_ONLY: ${{ inputs.sign_only }}
           PROMOTION: ${{ inputs.request_signed_promotion }}
           SIGNED_ONLY: ${{ vars.SIGNED_RELEASES_ONLY }}
@@ -40,13 +42,21 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch || "$GITHUB_REPOSITORY_ID" != 1483686281 ||
-                "$GITHUB_REF" != refs/heads/main || "$PROTECTED:$PRIVATE:$GITHUB_RUN_ATTEMPT" != true:false:1 ]]; then
+                "$GITHUB_REPOSITORY" != incursa/openai-mcp-dotnet || "$DEFAULT_BRANCH" != main ||
+                "$GITHUB_WORKFLOW_REF" != "$GITHUB_REPOSITORY/.github/workflows/nuget-release.yml@refs/heads/main" ||
+                "$GITHUB_WORKFLOW_SHA" != "$GITHUB_SHA" || ! "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ||
+                "$GITHUB_REF" != refs/heads/main || "$PROTECTED:$PRIVATE:$FORK:$GITHUB_RUN_ATTEMPT" != true:false:false:1 ]]; then
             echo "::error::Use a fresh protected main dispatch in the public source repository."
             exit 1
           fi
           case "$SIGN_ONLY:$PROMOTION" in
             false:false) echo "Qualification only. No signing or publication." ;;
-            true:false|false:true) [[ "$SIGNED_ONLY" == true ]] || exit 1 ;;
+            false:true)
+              if [[ "$SIGNED_ONLY" != true || "$PACKAGE_VERSION" != 1.0.1 ]]; then
+                echo "::error::Promotion requires signed-only mode and the reviewed version 1.0.1."
+                exit 1
+              fi
+              ;;
             *) echo "::error::Invalid or conflicting signing modes." ; exit 1 ;;
           esac
       - name: Check the version
@@ -64,7 +74,10 @@ jobs:
       package_version: ${{ inputs.package_version }}
 
   qualify-signing:
-    if: (inputs.sign_only || inputs.request_signed_promotion) && github.ref == 'refs/heads/main' && github.ref_protected && !github.event.repository.private
+    if: >-
+      inputs.request_signed_promotion && !inputs.sign_only && inputs.package_version == '1.0.1' &&
+      github.ref == 'refs/heads/main' && github.ref_protected && !github.event.repository.private &&
+      github.run_attempt == '1' && vars.SIGNED_RELEASES_ONLY == 'true'
     needs: validate
     outputs:
       qualified: ${{ steps.check.outputs.qualified }}
@@ -93,14 +106,10 @@ jobs:
         id: check
         run: python3 eng/verify-nuget-release.py check "$PACKAGE_VERSION" "$GITHUB_SHA"
 
-      - name: Reject requests without a reviewed multi-package signing route
-        run: |
-          echo "::error::This producer requires verified assembly signing before NuGet author signing. No live multi-package handoff is supported."
-          exit 1
-
   construct-nuget:
     if: >-
-      github.event_name == 'workflow_dispatch' && (inputs.sign_only || inputs.request_signed_promotion) &&
+      github.event_name == 'workflow_dispatch' && inputs.package_version == '1.0.1' &&
+      inputs.request_signed_promotion && !inputs.sign_only &&
       github.repository_id == '1483686281' && github.ref == 'refs/heads/main' &&
       github.ref_protected && github.run_attempt == '1' && !github.event.repository.private &&
       vars.SIGNED_RELEASES_ONLY == 'true' && needs.qualify-signing.result == 'success'
@@ -176,14 +185,11 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$VERSION" == "$REQUESTED_VERSION" && "$BINDING" == 588fa26f7adbc61ec4b560cb2b893be1a195af480b8ef95ea3780ea9190c3a79 ]]
-          case "$SIGN_ONLY:$PROMOTION:$MODE:$DESTINATION" in
-            true:false:sign-only:sign-only|false:true:request-signed-promotion:public) ;;
-            *) exit 1 ;;
-          esac
+          [[ "$VERSION" == 1.0.1 && "$SIGN_ONLY:$PROMOTION:$MODE:$DESTINATION" == false:true:request-signed-promotion:public ]]
           [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ && "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
           {
             echo '### Signing candidate'
-            echo 'Wait for the entire run, including any promotion approval, to succeed before submission.'
+            echo 'Wait for the required environment review and successful completion of this run before submission.'
             echo "Version: $VERSION"
             echo "Profile: $BINDING"
             echo "Destination: $DESTINATION"
@@ -195,7 +201,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   approve-signed-promotion:
-    if: inputs.request_signed_promotion && !inputs.sign_only
+    if: inputs.request_signed_promotion && !inputs.sign_only && inputs.package_version == '1.0.1'
     needs: construct-nuget
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -203,4 +209,9 @@ jobs:
     environment: public-nuget-publish
     steps:
       - name: Confirm approval of the attested candidate
-        run: echo 'Approved for separate public NuGet promotion review. No publication occurs in this run.'
+        env:
+          SIGNED_ONLY: ${{ vars.SIGNED_RELEASES_ONLY }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$SIGNED_ONLY" == true ]]
+          echo 'Approved for separate public NuGet promotion review. No publication occurs in this run.'
