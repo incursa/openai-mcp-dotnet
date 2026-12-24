@@ -12,7 +12,7 @@ BASH = "bash" if os.name != "nt" else str(Path(os.environ["ProgramFiles"]) / "Gi
 
 
 def invoke(script, **overrides):
-    inputs = dict(GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_REPOSITORY_ID="1483686281",
+    inputs = dict(GITHUB_STEP_SUMMARY="/dev/null", GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_REPOSITORY_ID="1483686281",
                   GITHUB_REF="refs/heads/main", GITHUB_RUN_ATTEMPT="1", PROTECTED="true", PRIVATE="false",
                   GITHUB_REPOSITORY="incursa/openai-mcp-dotnet", DEFAULT_BRANCH="main", FORK="false",
                   GITHUB_WORKFLOW_REF="incursa/openai-mcp-dotnet/.github/workflows/nuget-release.yml@refs/heads/main",
@@ -48,7 +48,7 @@ class ReleaseBoundaryTests(unittest.TestCase):
 
     def test_handoff_requires_matching_public_readback_and_review(self):
         handoff, approval = WORKFLOW.split("      - name: Record operator handoff", 1)[1].split(
-            "  approve-signed-promotion:", 1)
+            "  request-signed-promotion:", 1)
         script = handoff.split("        run: |", 1)[1].split("          {", 1)[0]
         expected = dict(PROMOTION="true", MODE="request-signed-promotion", DESTINATION="public",
                         BINDING="588fa26f7adbc61ec4b560cb2b893be1a195af480b8ef95ea3780ea9190c3a79",
@@ -64,7 +64,7 @@ class ReleaseBoundaryTests(unittest.TestCase):
         self.assertNotEqual(invoke(confirm, GITHUB_RUN_ATTEMPT="2"), 0)
         self.assertNotEqual(invoke(confirm, SIGNED_ONLY="false"), 0)
 
-    def test_checks_are_pinned_before_construction_and_readback_precedes_approval(self):
+    def test_checks_are_pinned_before_construction_and_readback_precedes_request(self):
         construct = WORKFLOW.split("  construct-nuget:", 1)[1]
         checks, execution = construct.split("run: python3 -I .github/signing/prepare-nuget.py")
         self.assertIn("ref: ${{ github.sha }}", checks)
@@ -82,7 +82,7 @@ class ReleaseBoundaryTests(unittest.TestCase):
                  "SOURCE_DIGEST: ${{ steps.request.outputs.artifact-digest }}",
                  "python3 -I -B .github/signing/producer_batch_guard.py candidate",
                  "DESTINATION: ${{ steps.verified.outputs.destination }}", "GITHUB_STEP_SUMMARY",
-                 "  approve-signed-promotion:"]
+                 "  request-signed-promotion:"]
         positions = [execution.index(step) for step in steps]
         self.assertEqual(positions, sorted(positions))
 
@@ -92,7 +92,7 @@ class ReleaseBoundaryTests(unittest.TestCase):
         qualify = WORKFLOW.split("  qualify-signing:", 1)[1].split("  construct-nuget:", 1)[0]
         self.assertIn("verify-nuget-release.py check", qualify)
         self.assertNotIn("exit 1", qualify)
-        construct, approval = WORKFLOW.split("  construct-nuget:", 1)[1].split("  approve-signed-promotion:", 1)
+        construct, approval = WORKFLOW.split("  construct-nuget:", 1)[1].split("  request-signed-promotion:", 1)
         for stage in (qualify, construct, approval):
             self.assertIn("inputs.request_signed_promotion && !inputs.sign_only", stage)
             self.assertIn("inputs.package_version == '1.0.1'", stage)
@@ -104,4 +104,4 @@ class ReleaseBoundaryTests(unittest.TestCase):
         self.assertIn("uses: actions/attest@", construct)
         self.assertIn("needs: construct-nuget", approval)
         self.assertIn("permissions: {}", approval)
-        self.assertIn("environment: public-nuget-publish", approval)
+        self.assertNotIn("environment:", approval)
