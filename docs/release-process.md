@@ -18,7 +18,7 @@ CI compares the complete archive inventory with the expected files. It checks ea
 
 The protected promotion path accepts only the version pinned in `.github/workflows/nuget-release.yml`. Use a fresh dispatch on protected `main` with `package_version` set to that exact version, `request_signed_promotion=true` and `sign_only=false`. The repository must enforce `SIGNED_RELEASES_ONLY=true`. Sign-only dispatches, conflicting modes and reruns are ineligible. Changing the permitted version requires review of the producer workflow and the matching central authorization.
 
-Wait for the required owner review in `public-nuget-publish` and successful completion of the entire run before submitting the attested request for separate central review. The producer never uploads packages to the feed. A package-only signature leaves the embedded assemblies unsigned. Never submit a CI archive or its inventory directly to a signing queue or feed.
+Once the entire run succeeds, the central service collects eligible requests for review. The producer never uploads packages to the feed. A package-only signature leaves the embedded assemblies unsigned. Never submit a CI archive or its inventory directly to a signing queue or feed.
 
 Candidate construction requires an unused version across all three package IDs. A partial publication requires separate recovery review. The construction job checks the hashes of both producer guards and the repository ownership record before use. It compares the downloaded packages with the exact hashes from qualification, then uploads and attests one archive. The batch guard reads back the archive by ID and checks its digest, source, workflow, intent, complete package set and assembly paths before the operator receives a handoff. Review any guard update against the approved central source and update both the file hashes and the canonical profile binding when applicable.
 
@@ -30,7 +30,7 @@ python3 -B eng/test_batch_handoff.py nupkgs "$PACKAGE_VERSION" "$SOURCE_SHA"
 
 A live handoff requires central authorization for this repository, workflow and package set. It must bind the attested archive to the originating run, attempt, revision and reviewed assembly paths. All six managed libraries must be signed and verified before author signing the rebuilt packages. Require independent verification of the final member and package signatures, timestamps, signer identities and permitted byte changes. Recheck consumers against the final hashes. Unsigned input hashes cannot serve as final release evidence.
 
-Keep sign-only qualification separate from promotion. Promotion requires an explicit owner review of the attested request in `public-nuget-publish` and separate approval and verification of the signed outputs by the central publisher. Missing verification, partial batches and ambiguous approval must stop promotion.
+Keep sign-only qualification separate from promotion. Review signing and NuGet.org publication together in the central workflow. The publisher independently verifies the signed outputs. Missing verification, partial batches and ambiguous approval must stop promotion.
 
 ## Recover a historical repository-signed release
 

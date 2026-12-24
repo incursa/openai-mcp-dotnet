@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       request_signed_promotion:
-        description: Request protected public promotion of 1.0.1
+        description: Request one central review to sign and publish to NuGet.org
         type: boolean
         default: false
       sign_only:
@@ -189,7 +189,7 @@ jobs:
           [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ && "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
           {
             echo '### Signing candidate'
-            echo 'Wait for the required environment review and successful completion of this run before submission.'
+            echo 'Eligible publication requests go to central review after this run succeeds.'
             echo "Version: $VERSION"
             echo "Profile: $BINDING"
             echo "Destination: $DESTINATION"
@@ -200,18 +200,17 @@ jobs:
             sha256sum "$RUNNER_TEMP"/candidate/*
           } >> "$GITHUB_STEP_SUMMARY"
 
-  approve-signed-promotion:
+  request-signed-promotion:
     if: inputs.request_signed_promotion && !inputs.sign_only && inputs.package_version == '1.0.1'
     needs: construct-nuget
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
-    environment: public-nuget-publish
     steps:
-      - name: Confirm approval of the attested candidate
+      - name: Request central review of the attested candidate
         env:
           SIGNED_ONLY: ${{ vars.SIGNED_RELEASES_ONLY }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$SIGNED_ONLY" == true ]]
-          echo 'Approved for separate public NuGet promotion review. No publication occurs in this run.'
+          echo 'The central service checks eligibility after this run succeeds. Review signing and publication together there.' >> "$GITHUB_STEP_SUMMARY"
