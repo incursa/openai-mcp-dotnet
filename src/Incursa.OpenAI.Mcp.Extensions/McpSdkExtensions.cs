@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using ModelContextProtocol.Protocol;
 
@@ -67,6 +68,28 @@ public static class McpSdkExtensions
         }
 
         return resource;
+    }
+
+    /// <summary>Adds a preview target to a resource picker option.</summary>
+    public static Resource WithOpenAiPreview(this Resource resource, OpenAiPreviewTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(resource);
+        ArgumentNullException.ThrowIfNull(target);
+        (resource.Meta ??= new JsonObject())[OpenAiMcpConstants.PreviewMetadata] = new JsonObject
+        {
+            ["target"] = JsonSerializer.SerializeToNode(target, OpenAiMcpJson.Default),
+        };
+        return resource;
+    }
+
+    /// <summary>Adds an MCP icon to a model context text block.</summary>
+    public static TextContentBlock WithOpenAiThumbnail(this TextContentBlock block, Icon icon)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        ArgumentNullException.ThrowIfNull(icon);
+        ArgumentException.ThrowIfNullOrWhiteSpace(icon.Source);
+        (block.Meta ??= new JsonObject())[OpenAiMcpConstants.ThumbnailMetadata] = JsonSerializer.SerializeToNode(icon, OpenAiMcpJson.Default);
+        return block;
     }
 
     /// <summary>Adds optional attachment labels to a text, image or embedded resource block.</summary>

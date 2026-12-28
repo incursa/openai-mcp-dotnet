@@ -26,6 +26,8 @@ public enum OpenAiDisplayMode
 /// <summary>Creates OpenAI UI metadata for MCP tools and UI resource content.</summary>
 public static class OpenAiUiMetadata
 {
+    /// <summary>Builds metadata with one to four entrypoints, at most one of each type per tool.</summary>
+    /// <remarks>This builder restriction is narrower than the upstream entrypoint array. Combine website patterns in one entrypoint.</remarks>
     public static JsonObject ForTool(string resourceUri, params OpenAiEntryPoint[] entrypoints)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(resourceUri);

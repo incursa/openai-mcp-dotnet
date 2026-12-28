@@ -18,6 +18,7 @@ using System.Text.Json.Serialization;
 namespace Incursa.OpenAI.Mcp.Extensions;
 
 /// <summary>Registers HTTP(S) URL patterns on an MCP App tool that accepts <see cref="OpenAiDeepLinkInput"/>.</summary>
+/// <remarks>Only the scheme and authority are validated here. The host parses and matches the full URLPattern.</remarks>
 public sealed record OpenAiDeepLinkEntryPoint : OpenAiEntryPoint
 {
     public OpenAiDeepLinkEntryPoint(params string[] patterns)

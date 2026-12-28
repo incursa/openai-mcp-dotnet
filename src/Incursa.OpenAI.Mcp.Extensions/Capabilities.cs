@@ -60,6 +60,11 @@ public sealed class OpenAiServerCapabilities
 
     public OpenAiServerCapabilities AddSettings(string readTool, string updateTool)
     {
+        if (string.Equals(readTool, updateTool, StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Settings require distinct read and update tools.", nameof(updateTool));
+        }
+
         extensions[OpenAiMcpConstants.SettingsCapability] = new JsonObject
         {
             ["readTool"] = RequireName(readTool, nameof(readTool)),

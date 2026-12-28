@@ -12,8 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+using System.Globalization;
+using System.Net.Mail;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using static Incursa.OpenAI.Mcp.Extensions.SchemaConstraints;
 
 namespace Incursa.OpenAI.Mcp.Extensions;
 
@@ -29,6 +33,12 @@ internal static class FormValidation
         if (ReadString(schema["type"]) != "object" || schema["properties"] is not JsonObject properties)
         {
             throw new ArgumentException("Forms require an object schema with properties.", nameof(schema));
+        }
+
+        ValidateAnnotations(schema);
+        if (schema.TryGetPropertyValue("$schema", out var schemaUri))
+        {
+            _ = ReadString(schemaUri);
         }
 
         var required = schema.TryGetPropertyValue("required", out var keys)
@@ -60,24 +70,17 @@ internal static class FormValidation
             }
         }
 
+        if (answers is not null && answers.Keys.Any(key => !properties.ContainsKey(key)))
+        {
+            throw new ArgumentException("Answers must reference declared form fields.", nameof(answers));
+        }
+
         foreach (var (key, node) in properties)
         {
             var field = node as JsonObject ?? throw new ArgumentException("Expected a field schema.", nameof(schema));
-            ValidateOptions(field);
-            if (field["items"] is JsonObject items)
+            if (key == action && (ReadString(field["type"]) != "string" || !HasAny(field, "enum", "oneOf")))
             {
-                if (items.ContainsKey(Input))
-                {
-                    throw new ArgumentException("Resource input belongs on the array field.", nameof(schema));
-                }
-
-                ValidateOptions(items);
-            }
-
-            var resource = field.ContainsKey(Input);
-            if (!resource && key != action)
-            {
-                continue;
+                throw new ArgumentException("Submit actions require a single-select string field.", nameof(schema));
             }
 
             JsonNode? answer = null;
@@ -85,27 +88,143 @@ internal static class FormValidation
             {
                 if (answers.TryGetValue(key, out var value))
                 {
-                    answer = JsonSerializer.SerializeToNode(value) ?? throw new ArgumentException("Selections cannot be null.", nameof(answers));
+                    if (value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+                    {
+                        throw new ArgumentException($"Expected a value for '{key}'.", nameof(answers));
+                    }
+
+                    answer = JsonSerializer.SerializeToNode(value);
                 }
                 else if (required.Contains(key))
                 {
-                    throw new ArgumentException($"Missing required selection '{key}'.", nameof(answers));
+                    throw new ArgumentException($"Missing required field '{key}'.", nameof(answers));
                 }
             }
 
-            if (resource)
-            {
-                ValidateResource(field, field[Input] as JsonObject ?? throw new ArgumentException("Expected a resource input."), answer);
-            }
-
-            if (key == action)
-            {
-                ValidateActions(field, answer);
-            }
+            ValidateField(field, answer);
         }
     }
 
-    internal static void ValidateResource(JsonObject field, JsonObject input, JsonNode? answer = null)
+    internal static void ValidateField(JsonObject field, JsonNode? answer = null)
+    {
+        ValidateAnnotations(field);
+        var type = ReadString(field["type"]);
+        var validate = type == "array" ? ArrayValidator(field) : ScalarValidator(field, type, item: false);
+        ValidateDefault(field, validate);
+        if (answer is not null && !validate(answer))
+        {
+            throw new ArgumentException("Answer does not satisfy the field schema.", nameof(answer));
+        }
+
+        if (field.TryGetPropertyValue(Input, out var input))
+        {
+            ValidateResource(field, input as JsonObject ?? throw new ArgumentException("Expected a resource input."), answer);
+        }
+    }
+
+    private static void ValidateAnnotations(JsonObject schema)
+    {
+        if (HasAny(schema, "$ref", "allOf"))
+        {
+            throw new ArgumentException("Forms do not support schema references or allOf.", nameof(schema));
+        }
+
+        if (schema.TryGetPropertyValue("title", out var title))
+        {
+            _ = ReadString(title);
+        }
+
+        if (schema.TryGetPropertyValue("description", out var description))
+        {
+            _ = ReadString(description);
+        }
+    }
+
+    private static void ValidateDefault(JsonObject field, Func<JsonNode?, bool> validate)
+    {
+        if (field.TryGetPropertyValue("default", out var value) && !validate(value))
+        {
+            throw new ArgumentException("Invalid default value.", nameof(field));
+        }
+    }
+
+    private static Func<JsonNode?, bool> ArrayValidator(JsonObject field)
+    {
+        if (field["items"] is not JsonObject items || items.ContainsKey(Input) ||
+            HasAny(field, "minLength", "maxLength", "pattern", "format", "enum", "enumNames", "oneOf", "anyOf") ||
+            HasAny(field, "x-openai-suggestions", "minimum", "maximum", "multipleOf"))
+        {
+            throw new ArgumentException("Arrays require a string item schema and array constraints.", nameof(field));
+        }
+
+        ValidateAnnotations(items);
+        var choices = HasAny(items, "anyOf", "enum");
+        if ((!choices || items.ContainsKey("type")) && ReadString(items["type"]) != "string")
+        {
+            throw new ArgumentException("Form arrays must contain strings.", nameof(field));
+        }
+
+        var validate = ScalarValidator(items, "string", item: true);
+        ValidateDefault(items, validate);
+        var (minimum, maximum) = Bounds(field, "minItems", "maxItems");
+        var unique = choices;
+        if (field.TryGetPropertyValue("uniqueItems", out var flag) &&
+            (flag is not JsonValue value || !value.TryGetValue<bool>(out unique) || (choices && !unique)))
+        {
+            throw new ArgumentException("uniqueItems must be boolean and cannot be false for multi-select.", nameof(field));
+        }
+
+        return node => node is JsonArray array && array.Count >= minimum && array.Count <= maximum &&
+            array.All(validate) && (!unique || array.Select(ReadString).Distinct(StringComparer.Ordinal).Count() == array.Count);
+    }
+
+    private static Func<JsonNode?, bool> ScalarValidator(JsonObject field, string type, bool item)
+    {
+        var optionKey = item ? "anyOf" : "oneOf";
+        if (HasAny(field, "items", "uniqueItems", "minItems", "maxItems", item ? "oneOf" : "anyOf") ||
+            (type != "string" && HasAny(field, "format", "enumNames", optionKey, "x-openai-suggestions")) ||
+            (field.ContainsKey(optionKey) && field.ContainsKey("enum")))
+        {
+            throw new ArgumentException("Invalid field constraints or choice placement.", nameof(field));
+        }
+
+        var validate = Scalar(field, type);
+        if (field.TryGetPropertyValue("enumNames", out var labels) &&
+            (field["enum"] is not JsonArray values || labels is not JsonArray names || names.Count != values.Count ||
+             names.Any(label => label is not JsonValue text || !text.TryGetValue<string>(out _))))
+        {
+            throw new ArgumentException("Enum labels must match the choices.", nameof(field));
+        }
+
+        if (field.TryGetPropertyValue("x-openai-suggestions", out var suggestions))
+        {
+            ReadOptions(ReadArray(suggestions));
+        }
+
+        var choices = field.TryGetPropertyValue(optionKey, out var options)
+            ? ReadOptions(ReadArray(options, nonempty: true))
+            : null;
+        var format = field.TryGetPropertyValue("format", out var name) ? ReadString(name) : null;
+        if (format is not (null or "uri" or "date" or "date-time" or "email"))
+        {
+            throw new ArgumentException("Unsupported string format.", nameof(field));
+        }
+
+        return node => validate(node) && (choices is null || choices.Contains(ReadString(node))) &&
+            (format is null || MatchesFormat(format, ReadString(node)));
+    }
+
+    private static bool MatchesFormat(string format, string text) => format switch
+    {
+        "uri" => Uri.IsWellFormedUriString(text, UriKind.Absolute),
+        "email" => MailAddress.TryCreate(text, out var address) && address.Address == text,
+        "date" => DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
+        "date-time" => Regex.IsMatch(text, @"\A[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?([Zz]|[+-][0-9]{2}:[0-9]{2})\z") &&
+            DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
+        _ => false,
+    };
+
+    private static void ValidateResource(JsonObject field, JsonObject input, JsonNode? answer)
     {
         var multiple = ReadString(field["type"]) == "array";
         var item = multiple ? field["items"] as JsonObject : field;
@@ -131,6 +250,18 @@ internal static class FormValidation
             }
 
             options.Add(ReadUri(resource["uri"]));
+            if (resource["_meta"] is JsonObject meta && meta.TryGetPropertyValue(OpenAiMcpConstants.PreviewMetadata, out var preview))
+            {
+                try
+                {
+                    _ = (preview as JsonObject)?["target"]?.Deserialize<OpenAiPreviewTarget>(OpenAiMcpJson.Default)
+                        ?? throw new JsonException("Missing preview target.");
+                }
+                catch (JsonException exception)
+                {
+                    throw new ArgumentException("Invalid resource preview.", nameof(input), exception);
+                }
+            }
         }
 
         var allowUser = input.TryGetPropertyValue("userOptions", out var user);
@@ -149,12 +280,12 @@ internal static class FormValidation
         }
 
         if (field.TryGetPropertyValue("default", out var defaults) &&
-            (selection == "implicit" || !ValidSelection(defaults, multiple, options)))
+            (selection == "implicit" || !UsesOnlyOptions(defaults, multiple, options)))
         {
             throw new ArgumentException("Defaults require explicit selection and supplied resource URIs.", nameof(field));
         }
 
-        if (answer is not null && !ValidSelection(answer, multiple, allowUser || selection == "implicit" ? null : options))
+        if (answer is not null && !allowUser && selection != "implicit" && !UsesOnlyOptions(answer, multiple, options))
         {
             throw new ArgumentException("The answer contains a resource outside the supplied options.", nameof(answer));
         }
@@ -183,78 +314,42 @@ internal static class FormValidation
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var token in accept.Select(ReadString))
         {
-            if (!seen.Add(token) || token.Contains(',') || token.Any(char.IsWhiteSpace) ||
-                !((token.StartsWith('.') && token.Length > 1) || token.Split('/') is [{ Length: > 0 }, { Length: > 0 }]))
+            const string MimeToken = "[!#$%&'*+.^_`|~0-9A-Za-z-]+";
+            if (!seen.Add(token) || token.Contains(',') || token != token.Trim(' ', '\t', '\n', '\r', '\f') ||
+                (!token.StartsWith('.') && !Regex.IsMatch(token, $@"\A{MimeToken}/{MimeToken}\z")))
             {
                 throw new ArgumentException("Expected distinct extensions or MIME types.", nameof(accept));
             }
         }
     }
 
-    private static bool ValidSelection(JsonNode? value, bool multiple, HashSet<string>? allowed)
+    private static bool UsesOnlyOptions(JsonNode? value, bool multiple, HashSet<string> options) =>
+        multiple ? ReadArray(value).All(item => options.Contains(ReadString(item))) : options.Contains(ReadString(value));
+
+    private static HashSet<string> ReadOptions(JsonArray options)
     {
-        if (!multiple)
+        var choices = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var node in options)
         {
-            var uri = ReadUri(value);
-            return allowed is null || allowed.Contains(uri);
-        }
-
-        return ReadArray(value).Select(ReadUri).All(uri => allowed is null || allowed.Contains(uri));
-    }
-
-    private static void ValidateActions(JsonObject field, JsonNode? answer)
-    {
-        if (ReadString(field["type"]) != "string" || field.ContainsKey(Input) || field.ContainsKey("anyOf") ||
-            field.ContainsKey("oneOf") == field.ContainsKey("enum"))
-        {
-            throw new ArgumentException("Submit actions require a single-select string field.", nameof(field));
-        }
-
-        var titled = field.ContainsKey("oneOf");
-        var values = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var option in ReadArray(field[titled ? "oneOf" : "enum"], nonempty: true))
-        {
-            if (!values.Add(ReadString(titled ? option!["const"] : option)))
+            if (node is not JsonObject option || option.ContainsKey("x-openai-preview") ||
+                !choices.Add(ReadString(option["const"])))
             {
-                throw new ArgumentException("Submit actions must have unique values.", nameof(field));
+                throw new ArgumentException("Expected distinct choices with optional x-openai-thumbnail.", nameof(options));
+            }
+
+            ArgumentException.ThrowIfNullOrWhiteSpace(ReadString(option["title"]));
+            if (option.TryGetPropertyValue("description", out var description))
+            {
+                _ = ReadString(description);
+            }
+
+            if (option.TryGetPropertyValue("x-openai-thumbnail", out var icon))
+            {
+                ValidateThumbnail(ReadString((icon as JsonObject)?["src"]));
             }
         }
 
-        if (answer is not null && !values.Contains(ReadString(answer)))
-        {
-            throw new ArgumentException("Unknown submit action.", nameof(answer));
-        }
-    }
-
-    private static void ValidateOptions(JsonObject field)
-    {
-        foreach (var key in new[] { "oneOf", "anyOf", "x-openai-suggestions" })
-        {
-            if (!field.TryGetPropertyValue(key, out var options))
-            {
-                continue;
-            }
-
-            foreach (var node in ReadArray(options))
-            {
-                if (node is not JsonObject option || option.ContainsKey("x-openai-preview"))
-                {
-                    throw new ArgumentException("Expected an option with optional x-openai-thumbnail.", nameof(field));
-                }
-
-                _ = ReadString(option["const"]);
-                _ = ReadString(option["title"]);
-                if (option.TryGetPropertyValue("description", out var description))
-                {
-                    _ = ReadString(description);
-                }
-
-                if (option.TryGetPropertyValue("x-openai-thumbnail", out var icon))
-                {
-                    ValidateThumbnail(ReadString((icon as JsonObject)?["src"]));
-                }
-            }
-        }
+        return choices;
     }
 
     private static string ReadUri(JsonNode? node)
@@ -265,7 +360,4 @@ internal static class FormValidation
 
     private static JsonArray ReadArray(JsonNode? node, bool nonempty = false) =>
         node is JsonArray array && (!nonempty || array.Count > 0) ? array : throw new ArgumentException("Invalid form array.");
-
-    private static string ReadString(JsonNode? node) =>
-        node is JsonValue value && value.TryGetValue<string>(out var text) ? text : throw new ArgumentException("Expected a string.");
 }
