@@ -18,6 +18,8 @@ namespace Incursa.OpenAI.Mcp.Extensions;
 public static class OpenAiMcpConstants
 {
     public const string UiMetadata = "openai/ui";
+    public const string PreviewMetadata = "openai/preview";
+    public const string ThumbnailMetadata = "openai/thumbnail";
     public const string ResourceMetadata = "openai/resource";
     public const string DeepLinkContext = "openai/deepLink";
     public const string NavigateMethod = "openai/notifications/navigate";

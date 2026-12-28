@@ -30,6 +30,8 @@ dotnet test tests/Incursa.OpenAI.Mcp.ReferenceApp.Tests -c Release \
 
 A real SDK `McpClient` uses `HttpClientTransport` against the in-process ASP.NET Core reference server. The tests record JSON-RPC messages at the client transport boundary and assert their IDs, methods, schemas, and results. Both paths cover accept, decline, cancel, a successful retry, and two invalid submissions. Fallback cases cover missing capabilities, a blank or URL-only core elicitation declaration, and a legacy client advertising both capabilities against the default stateless endpoint. The fallback uses normal tool arguments and applies the same value validation.
 
+A test-only tool exercises grouped steps, submit actions and a resource picker through both transports. The tests check invalid envelopes and selections for `InvalidParams`, distinguish a required empty-string action from a missing answer, and preserve cancel and decline. The MRTR test also sends an unrelated response key and verifies the SDK requests the expected input again. The sample catalog remains unchanged.
+
 ### Modern stateless HTTP
 
 In the retry case, the initial tool call receives the following response. The excerpt omits the SDK's server identity metadata.

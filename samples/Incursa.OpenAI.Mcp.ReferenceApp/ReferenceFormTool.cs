@@ -16,6 +16,7 @@ using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Incursa.OpenAI.Mcp.Extensions;
+using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -66,14 +67,23 @@ internal sealed class ReferenceFormTool
         for (var attempt = round == SecondRound ? 2 : 1; attempt <= 2; attempt++)
         {
             var key = attempt == 1 ? FirstRound : SecondRound;
-            var response = await OpenAiElicitationExecution.RequestFormAsync(
-                context,
-                key,
-                attempt == 1 ? Prompt : $"Try again. {Requirements}",
-                Schema,
-                requestState: key,
-                allowLegacyServerRequests: context.Server.SessionId is not null,
-                cancellationToken: cancellationToken);
+            ElicitResult? response;
+            try
+            {
+                response = await OpenAiElicitationExecution.RequestFormAsync(
+                    context,
+                    key,
+                    attempt == 1 ? Prompt : $"Try again. {Requirements}",
+                    Schema,
+                    requestState: key,
+                    allowLegacyServerRequests: context.Server.SessionId is not null,
+                    cancellationToken: cancellationToken);
+            }
+            catch (McpProtocolException exception) when (exception.ErrorCode == McpErrorCode.InvalidParams && exception.InnerException is ArgumentException)
+            {
+                // Retry a rejected submission once, using a distinct continuation key.
+                continue;
+            }
 
             if (response is null)
             {

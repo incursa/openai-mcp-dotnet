@@ -36,7 +36,7 @@ public static class OpenAiElicitationExecution
     /// <param name="cancellationToken">Cancellation for the current request.</param>
     /// <remarks>
     /// For modern clients, the first call throws <see cref="InputRequiredException"/> for the SDK to handle.
-    /// The adapter checks submit actions and resource choices. The caller verifies state, authorization and field constraints.
+    /// The adapter checks protocol constraints. The caller verifies state, authorization and business rules.
     /// Enable legacy server requests only on a bidirectional transport, such as stateful Streamable HTTP.
     /// </remarks>
     public static async ValueTask<ElicitResult?> RequestFormAsync(
@@ -64,7 +64,7 @@ public static class OpenAiElicitationExecution
 
             if (context.Params.InputResponses?.TryGetValue(inputKey, out var response) == true)
             {
-                return CheckResponse(response.Deserialize(InputResponse.ElicitResultJsonTypeInfo), requestedSchema);
+                return CheckResponse(response?.RawValue ?? default, requestedSchema);
             }
 
             var request = OpenAiElicitation.CreateModernRequest(message, requestedSchema);
@@ -90,28 +90,43 @@ public static class OpenAiElicitationExecution
             },
             cancellationToken).ConfigureAwait(false);
 
-        return CheckResponse(reply.Result?.Deserialize(InputResponse.ElicitResultJsonTypeInfo), requestedSchema);
+        return CheckResponse(JsonSerializer.SerializeToElement(reply.Result), requestedSchema);
     }
 
-    private static ElicitResult CheckResponse(ElicitResult? result, JsonObject schema)
+    private static ElicitResult CheckResponse(JsonElement response, JsonObject schema)
     {
-        if (result is null)
+        try
         {
-            throw new McpProtocolException("The form response is missing.", McpErrorCode.InvalidParams);
-        }
+            // The SDK defaults a missing action to cancel. Check the wire envelope first.
+            if (response.ValueKind != JsonValueKind.Object ||
+                !response.TryGetProperty("action", out var action) || action.ValueKind != JsonValueKind.String ||
+                action.GetString() is not ("accept" or "cancel" or "decline"))
+            {
+                throw new JsonException("Expected a form response with a valid action.");
+            }
 
-        if (result.Action == "accept")
+            var result = response.Deserialize(InputResponse.ElicitResultJsonTypeInfo)
+                ?? throw new JsonException("Missing form response.");
+            if (result.Action != action.GetString())
+            {
+                throw new JsonException("Conflicting form actions.");
+            }
+
+            if (result.Action == "accept")
+            {
+                if (!response.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Object || result.Content is null)
+                {
+                    throw new JsonException("Expected accepted form content.");
+                }
+
+                OpenAiElicitation.ValidateSelections(schema, result.Content);
+            }
+
+            return result;
+        }
+        catch (Exception exception) when (exception is JsonException or ArgumentException)
         {
-            try
-            {
-                OpenAiElicitation.ValidateSelections(schema, result.Content!);
-            }
-            catch (ArgumentException exception)
-            {
-                throw new McpProtocolException("Invalid form selection.", exception, McpErrorCode.InvalidParams);
-            }
+            throw new McpProtocolException("Invalid form response.", exception, McpErrorCode.InvalidParams);
         }
-
-        return result;
     }
 }

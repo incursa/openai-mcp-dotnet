@@ -20,9 +20,11 @@ using Incursa.OpenAI.Mcp.Extensions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 using Shouldly;
 using Xunit;
 
@@ -228,6 +230,176 @@ public sealed class McpElicitationTests(LoopbackFactory factory, ITestOutputHelp
             """);
         AssertFinal(wire.Result(call), "arguments_required");
         wire.ServerRequests.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(Modern)]
+    [InlineData(Legacy)]
+    public async Task Grouped_forms_validate_wire_responses_and_isolate_continuations(string version)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var stateful = EnableLegacy(factory);
+        using var configured = stateful.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddSingleton(McpServerTool.Create(ChooseAsync, new McpServerToolCreateOptions { Name = "choose" }))));
+        using var http = configured.CreateClient();
+        var replies = new Queue<JsonNode>();
+        var wire = new WireTransport(http, output, replies.Dequeue);
+        await using var client = await ConnectAsync(wire, version, "both", cancellationToken, (_, _) => ValueTask.FromResult(Answer("cancel")));
+
+        if (version == Modern)
+        {
+            var cancelled = await SendAsync(new JsonObject { ["name"] = "choose" });
+            AssertJson(cancelled["structuredContent"], AnswerJson("cancel"));
+            var initial = wire.Result(wire.Requests(RequestMethods.ToolsCall)[0]);
+            initial["requestState"]!.GetValue<string>().ShouldBe("round-one");
+            var prompt = initial["inputRequests"]!["selection"]!["params"]!;
+            AssertJson(prompt["_meta"]![Extended]!["requestedSchema"], ChoiceSchema().ToJsonString());
+
+            var unrelated = await SendAsync(new JsonObject
+            {
+                ["name"] = "choose",
+                ["requestState"] = "round-one",
+                ["inputResponses"] = new JsonObject { ["previous"] = new JsonObject { ["action"] = "decline" } },
+            });
+            AssertJson(unrelated["structuredContent"], AnswerJson("cancel"));
+            var calls = wire.Requests(RequestMethods.ToolsCall);
+            calls.Length.ShouldBe(4);
+            wire.Result(calls[2])["inputRequests"]!["selection"].ShouldNotBeNull();
+            calls[3]["params"]!["inputResponses"]!["previous"].ShouldBeNull();
+        }
+
+        foreach (var malformed in new[]
+        {
+            "[]",
+            "{}",
+            """{"action":null}""",
+            """{"action":1}""",
+            """{"action":"unexpected"}""",
+            """{"action":"Accept"}""",
+            """{"action":"accept"}""",
+            """{"action":"accept","content":null}""",
+            """{"action":"accept","content":[]}""",
+            """{"action":"accept","content":{"files":["reports://annual"]}}""",
+            """{"action":"accept","content":{"mode":"unknown","files":["reports://annual"]}}""",
+            """{"action":"accept","content":{"mode":"","files":["reports://unknown"]}}""",
+            """{"action":"accept","content":{"mode":"","files":[]}}""",
+            """{"action":"accept","content":{"mode":"","files":["reports://annual","reports://annual"]}}""",
+            """{"action":"accept","content":{"mode":"","files":["reports://annual"],"count":0}}""",
+        })
+        {
+            var error = await Should.ThrowAsync<McpProtocolException>(() => SubmitAsync(malformed));
+            error.ErrorCode.ShouldBe(McpErrorCode.InvalidParams, malformed);
+        }
+
+        foreach (var valid in new[]
+        {
+            """{"action":"accept","content":{"mode":"","files":["reports://annual"]}}""",
+            """{"action":"cancel"}""",
+            """{"action":"decline"}""",
+            """{"action":"accept","content":{"mode":"open","files":["reports://annual"],"count":1}}""",
+        })
+        {
+            var result = await SubmitAsync(valid);
+            AssertJson(result["structuredContent"], valid);
+        }
+
+        const string OmittedAction = """{"action":"accept","content":{"files":["file:///annual"]}}""";
+        var implicitResult = await SubmitAsync(OmittedAction, implicitSelection: true);
+        AssertJson(implicitResult["structuredContent"], OmittedAction);
+        foreach (var invalid in new[]
+        {
+            """{"action":"accept","content":{"files":[]}}""",
+            """{"action":"accept","content":{"files":["file:///a","file:///a"]}}""",
+            """{"action":"accept","content":{"files":["file:///a","file:///b","file:///c"]}}""",
+            """{"action":"accept","content":{"files":["other://annual"]}}""",
+        })
+        {
+            var error = await Should.ThrowAsync<McpProtocolException>(() => SubmitAsync(invalid, implicitSelection: true));
+            error.ErrorCode.ShouldBe(McpErrorCode.InvalidParams, invalid);
+        }
+
+        replies.ShouldBeEmpty();
+        if (version == Legacy)
+        {
+            AssertJson(wire.ServerRequests.First()["params"]!["requestedSchema"], ChoiceSchema().ToJsonString());
+            wire.Requests(RequestMethods.ToolsCall).All(call => call["params"]!["requestState"] is null).ShouldBeTrue();
+        }
+        else
+        {
+            wire.ServerRequests.ShouldBeEmpty();
+        }
+
+        Task<JsonNode> SubmitAsync(string json, bool implicitSelection = false)
+        {
+            var parameters = new JsonObject
+            {
+                ["name"] = "choose",
+                ["arguments"] = new JsonObject { ["implicitSelection"] = implicitSelection },
+            };
+            var reply = JsonNode.Parse(json)!;
+            if (version == Modern)
+            {
+                parameters["requestState"] = "round-one";
+                parameters["inputResponses"] = new JsonObject { ["selection"] = reply };
+            }
+            else
+            {
+                replies.Enqueue(reply);
+            }
+
+            return SendAsync(parameters);
+        }
+
+        async Task<JsonNode> SendAsync(JsonObject parameters)
+        {
+            var result = await client.SendRequestAsync(new JsonRpcRequest { Method = RequestMethods.ToolsCall, Params = parameters }, cancellationToken);
+            return result.Result!;
+        }
+    }
+
+    private static JsonObject ChoiceSchema(bool implicitSelection = false)
+    {
+        var report = new Resource { Uri = "reports://annual", Name = "Annual" };
+        var files = new JsonObject
+        {
+            ["type"] = "array",
+            ["items"] = new JsonObject { ["type"] = "string", ["pattern"] = "^(reports|file):" },
+            ["minItems"] = 1,
+            ["maxItems"] = 2,
+            ["uniqueItems"] = true,
+        }.WithResourceInput([report, report], selection: implicitSelection ? OpenAiResourceSelection.Implicit : OpenAiResourceSelection.Explicit);
+        return new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = new JsonObject
+            {
+                ["files"] = files,
+                ["count"] = new JsonObject { ["type"] = "integer", ["minimum"] = 1 },
+                ["mode"] = new JsonObject { ["type"] = "string" }.WithOptions(
+                    new OpenAiFormOption(string.Empty, "Use default"), new OpenAiFormOption("open", "Open")),
+            },
+            ["required"] = implicitSelection ? new JsonArray("files") : new JsonArray("files", "mode"),
+        }.WithGroups(["files"], ["count"]).WithAcceptOptionsProperty("mode");
+    }
+
+    private static async Task<CallToolResult> ChooseAsync(
+        RequestContext<CallToolRequestParams> context,
+        CancellationToken cancellationToken,
+        bool implicitSelection = false)
+    {
+        var result = await OpenAiElicitationExecution.RequestFormAsync(
+            context,
+            "selection",
+            "Choose reports",
+            ChoiceSchema(implicitSelection),
+            requestState: "round-one",
+            allowLegacyServerRequests: context.Server.SessionId is not null,
+            cancellationToken: cancellationToken);
+        return new CallToolResult
+        {
+            Content = [],
+            StructuredContent = JsonSerializer.SerializeToElement(result!, InputResponse.ElicitResultJsonTypeInfo),
+        };
     }
 
     private static WebApplicationFactory<Program> EnableLegacy(WebApplicationFactory<Program> host) =>

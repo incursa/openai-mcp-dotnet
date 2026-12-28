@@ -14,6 +14,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ModelContextProtocol.Protocol;
 using Shouldly;
 
 namespace Incursa.OpenAI.Mcp.Extensions.Tests;
@@ -287,5 +288,177 @@ public sealed class ContractValidationTests
         OpenAiFileContext.TryGetOpenedFilePath(
             new JsonObject { [OpenAiMcpConstants.ResourceMetadata] = new JsonObject { ["path"] = @"C:relative.txt" } },
             out _).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("""{"kind":"group","title":" ","items":[]}""")]
+    [InlineData("""{"kind":"group","title":"Display","items":null}""")]
+    [InlineData("""{"kind":"group","title":"Display","items":[null]}""")]
+    [InlineData("""{"kind":"group","title":"Display","items":[{"kind":"tool","tool":" "}]}""")]
+    [InlineData("""{"kind":"group","title":"Display","items":[{"kind":"property","property":null}]}""")]
+    [InlineData("""{"kind":"invalid","title":"Display","items":[]}""")]
+    [InlineData("""{"title":"Display","items":[]}""")]
+    [InlineData("""{"kind":"group","title":"Display","items":[],"extra":true}""")]
+    [InlineData("""{"kind":"group","title":"Display","items":[{"property":"units","kind":"property","extra":1}]}""")]
+    [InlineData("""{"kind":"group","title":"Display","items":[{"tool":"open","kind":"tool","title":"Open"}]}""")]
+    [InlineData("""{"kind":"group","title":"Display","items":[{"kind":"group","title":"Nested","items":[]}]}""")]
+    public void SettingsGroupRejectsInvalidLayoutJson(string json) =>
+        Should.Throw<JsonException>(() => JsonSerializer.Deserialize<OpenAiSettingsGroup>(json, OpenAiMcpJson.Default));
+
+    [Fact]
+    public void SettingsLayoutDiscriminatorsCanFollowOrdinaryProperties()
+    {
+        var json = """
+            {"title":"Display","items":[{"property":"units","kind":"property"},{"tool":"open","kind":"tool"}],"kind":"group"}
+            """;
+        var group = JsonSerializer.Deserialize<OpenAiSettingsGroup>(json, OpenAiMcpJson.Default)!;
+        group.Items[0].ShouldBeOfType<OpenAiSettingsPropertyItem>().Property.ShouldBe("units");
+        group.Items[1].ShouldBeOfType<OpenAiSettingsToolItem>().Tool.ShouldBe("open");
+        JsonNode.DeepEquals(JsonNode.Parse(json), JsonSerializer.SerializeToNode(group, OpenAiMcpJson.Default)).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("$ref")]
+    [InlineData("oneOf")]
+    [InlineData("anyOf")]
+    [InlineData("allOf")]
+    [InlineData("default")]
+    public void SettingsRejectUnsupportedKeywordsEvenWhenNull(string keyword)
+    {
+        var property = OpenAiSettingsSchema.String("Unit");
+        property[keyword] = null;
+        Should.Throw<ArgumentException>(() => OpenAiSettingsSchema.CreateObject(new Dictionary<string, JsonObject> { ["unit"] = property }));
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("[1]")]
+    [InlineData("""["a","a"]""")]
+    [InlineData("""["a",null]""")]
+    [InlineData("""{"a":"A"}""")]
+    public void SettingsRequireNonemptyStringEnums(string choices)
+    {
+        var property = OpenAiSettingsSchema.String("Unit");
+        property["enum"] = JsonNode.Parse(choices);
+        Should.Throw<ArgumentException>(() => OpenAiSettingsSchema.CreateObject(new Dictionary<string, JsonObject> { ["unit"] = property }));
+    }
+
+    [Fact]
+    public void SettingsRequireDistinctToolsAndKnownRequiredFields()
+    {
+        var capabilities = new OpenAiServerCapabilities();
+        Should.Throw<ArgumentException>(() => capabilities.AddSettings("same", "same"));
+        capabilities.Names.ShouldBeEmpty();
+        Should.Throw<ArgumentException>(() => OpenAiSettingsSchema.CreateObject([], ["missing"]));
+        var property = OpenAiSettingsSchema.Boolean("Enabled");
+        property["enum"] = new JsonArray("yes");
+        Should.Throw<ArgumentException>(() => OpenAiSettingsSchema.CreateObject(new Dictionary<string, JsonObject> { ["flag"] = property }));
+    }
+
+    [Fact]
+    public void SettingsCheckPartialChangesAndCompleteResultsAgainstTheSameSchema()
+    {
+        var schema = OpenAiSettingsSchema.CreateObject(
+            new Dictionary<string, JsonObject>
+            {
+                ["unit"] = OpenAiSettingsSchema.String("Unit", values: ["mm", "in"]),
+                ["label"] = OpenAiSettingsSchema.String("Label", minLength: 2, maxLength: 3, pattern: "^[A-Z]+$"),
+                ["scale"] = OpenAiSettingsSchema.Number("Scale", minimum: 0, maximum: 2, multipleOf: 0.1m),
+                ["count"] = OpenAiSettingsSchema.Number("Count", integer: true),
+                ["enabled"] = OpenAiSettingsSchema.Boolean("Enabled"),
+            },
+            ["unit"]);
+        var values = new Dictionary<string, JsonNode?> { ["scale"] = 0.3m };
+        new OpenAiSettingsUpdateArguments(values).Validate(schema);
+        var result = new OpenAiSettingsUpdateResult(values);
+        Should.Throw<InvalidOperationException>(() => result.Validate(schema));
+        values["unit"] = "mm";
+        values["label"] = "A1";
+        values["count"] = 1;
+        values["enabled"] = true;
+        Should.Throw<InvalidOperationException>(() => result.Validate(schema));
+        values["label"] = "AA";
+        result.Validate(schema);
+        var read = new OpenAiSettingsReadResult(schema, JsonSerializer.SerializeToNode(values)!.AsObject());
+        read.Validate();
+        read.Values["unit"] = "ft";
+        Should.Throw<InvalidOperationException>(read.Validate);
+
+        foreach (var invalid in new[]
+        {
+            """{"unknown":1}""", """{"unit":"ft"}""", """{"label":"ABCD"}""", """{"label":"aB"}""",
+            """{"count":1.1}""", """{"scale":"1"}""", """{"scale":0.31}""", """{"scale":-1}""",
+            """{"scale":3}""", """{"enabled":0}""",
+        })
+        {
+            var update = new OpenAiSettingsUpdateArguments(JsonSerializer.Deserialize<Dictionary<string, JsonNode?>>(invalid)!);
+            Should.Throw<InvalidOperationException>(() => update.Validate(schema));
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"role":"assistant","content":[]}""")]
+    [InlineData("""{"content":[]}""")]
+    [InlineData("""{"role":"user"}""")]
+    [InlineData("""{"role":"user","content":[],"_meta":{"openai/message":{"target":"Active"}}}""")]
+    public void MessagesRejectInvalidRolesAndOptions(string json) =>
+        Should.Throw<JsonException>(() => JsonSerializer.Deserialize<OpenAiMessageParams>(json, OpenAiMcpJson.Default));
+
+    [Fact]
+    public void MessageCopiesCannotBypassContentChecks()
+    {
+        var original = OpenAiMessageParams.Create([new TextContentBlock { Text = "Hello" }]);
+        var json = JsonSerializer.Serialize(original, OpenAiMcpJson.Default);
+        var message = JsonSerializer.Deserialize<OpenAiMessageParams>(json, OpenAiMcpJson.Default)!;
+        message.Role.ShouldBe("user");
+        var audio = new AudioContentBlock { Data = new byte[] { 97 }, MimeType = "audio/wav" };
+        Should.Throw<NotSupportedException>(() => message with { Content = [audio] });
+        Should.Throw<ArgumentNullException>(() => message with { Content = null! });
+    }
+
+    [Theory]
+    [InlineData("""{"target":0}""")]
+    [InlineData("""{"target":"New"}""")]
+    [InlineData("""{"target":"active "}""")]
+    [InlineData("""{"target":"new","extra":true}""")]
+    public void MessageOptionsRequireLiteralTargets(string json) =>
+        Should.Throw<JsonException>(() => JsonSerializer.Deserialize<OpenAiMessageOptions>(json, OpenAiMcpJson.Default));
+
+    [Fact]
+    public void RectanglesRequireAllFourJsonNumbers()
+    {
+        var rect = JsonNode.Parse("""{"x":1,"y":2,"width":3,"height":4}""")!.AsObject();
+        rect.Deserialize<OpenAiOccludingRect>(OpenAiMcpJson.Default)!.Width.ShouldBe(3);
+        foreach (var key in new[] { "x", "y", "width", "height" })
+        {
+            var invalid = rect.DeepClone().AsObject();
+            invalid.Remove(key);
+            Should.Throw<JsonException>(() => invalid.Deserialize<OpenAiOccludingRect>(OpenAiMcpJson.Default));
+            invalid[key] = JsonNode.Parse("1e999");
+            Should.Throw<JsonException>(() => invalid.Deserialize<OpenAiOccludingRect>(OpenAiMcpJson.Default));
+            invalid[key] = "1";
+            Should.Throw<JsonException>(() => invalid.Deserialize<OpenAiOccludingRect>(OpenAiMcpJson.Default));
+        }
+    }
+
+    [Fact]
+    public void ResourceWritesRejectUnknownMembers() =>
+        Should.Throw<JsonException>(() => JsonSerializer.Deserialize<OpenAiResourceWriteParams>(
+            """{"uri":"file:///readme","text":"hello","unknown":true}""", OpenAiMcpJson.Default));
+
+    [Fact]
+    public void ContextResponseAndTextThumbnailPreserveWireKeys()
+    {
+        var metadata = new OpenAiModelContextMetadata(new OpenAiModelContextUpdateResult("update-1"));
+        var wire = JsonSerializer.SerializeToNode(metadata, OpenAiMcpJson.Default)!;
+        JsonNode.DeepEquals(wire, JsonNode.Parse("""{"openai/modelContext":{"updateId":"update-1"}}""")).ShouldBeTrue();
+        wire.Deserialize<OpenAiModelContextMetadata>(OpenAiMcpJson.Default)!.ModelContext.UpdateId.ShouldBe("update-1");
+        wire["openai/modelContext"]!["updateId"] = string.Empty;
+        Should.Throw<JsonException>(() => wire.Deserialize<OpenAiModelContextMetadata>(OpenAiMcpJson.Default));
+        var text = new TextContentBlock { Text = "Report" }.WithOpenAiGroup("Reports")
+            .WithOpenAiThumbnail(new Icon { Source = "https://example.org/annual.png", MimeType = "image/png" });
+        text.Meta!["openai/thumbnail"]!["src"]!.GetValue<string>().ShouldBe("https://example.org/annual.png");
+        text.Meta["openai/group"]!["title"]!.GetValue<string>().ShouldBe("Reports");
     }
 }

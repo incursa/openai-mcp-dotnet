@@ -91,7 +91,7 @@ public static class OpenAiElicitation
         FormValidation.Validate(requestedSchema);
     }
 
-    /// <summary>Checks submitted actions and resource selections without applying defaults or changing answers.</summary>
+    /// <summary>Checks required fields, answer constraints, submit actions and resource selections without applying defaults or changing answers.</summary>
     /// <remarks>Callers remain responsible for application constraints and authorization.</remarks>
     public static void ValidateSelections(JsonObject requestedSchema, IDictionary<string, JsonElement> content)
     {
@@ -153,7 +153,7 @@ public static class OpenAiFormSchemaExtensions
             : field;
         item["format"] ??= "uri";
         field[FormValidation.Input] = input;
-        FormValidation.ValidateResource(field, input);
+        FormValidation.ValidateField(field);
         return field;
     }
 
@@ -196,7 +196,7 @@ public sealed record OpenAiFormOption(string Value, string Title, Uri? Thumbnail
 
     internal JsonObject ToJson()
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(Value);
+        ArgumentNullException.ThrowIfNull(Value);
         ArgumentException.ThrowIfNullOrWhiteSpace(Title);
         var result = new JsonObject { ["const"] = Value, ["title"] = Title };
         if (Description is not null)

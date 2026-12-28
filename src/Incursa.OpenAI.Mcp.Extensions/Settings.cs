@@ -12,7 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -28,18 +27,8 @@ public sealed record OpenAiSettingsReadResult(
     {
         ArgumentNullException.ThrowIfNull(Schema);
         ArgumentNullException.ThrowIfNull(Values);
-        if (Schema["type"]?.GetValue<string>() != "object" || Schema["properties"] is not JsonObject properties)
-        {
-            throw new InvalidOperationException("The settings schema must be an object schema with properties.");
-        }
-
-        if (Schema.TryGetPropertyValue("required", out var required) &&
-            (required is not JsonArray keys || keys.Any(key =>
-                key is not JsonValue value || !value.TryGetValue<string>(out var name) || !properties.ContainsKey(name))))
-        {
-            throw new InvalidOperationException("Required settings must reference schema properties.");
-        }
-
+        OpenAiSettingsSchema.ValidateValues(Schema, Values, complete: true);
+        var properties = Schema["properties"]!.AsObject();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var group in Layout ?? [])
         {
@@ -62,20 +51,21 @@ public sealed record OpenAiSettingsReadResult(
                 }
             }
         }
-
-        var missing = properties.Select(static property => property.Key)
-            .Where(property => !Values.ContainsKey(property))
-            .ToArray();
-        if (missing.Length > 0)
-        {
-            throw new InvalidOperationException($"Every setting requires an effective value. Missing: {string.Join(", ", missing)}.");
-        }
     }
 }
 
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record OpenAiSettingsUpdateArguments(
     [property: JsonPropertyName("set")] IReadOnlyDictionary<string, JsonNode?> Set)
 {
+    /// <summary>Checks a partial update against the declared settings schema.</summary>
+    public void Validate(JsonObject schema)
+    {
+        Validate();
+        OpenAiSettingsSchema.ValidateValues(schema, Set, complete: false);
+    }
+
+    /// <summary>Checks only the update envelope and scalar value types.</summary>
     public void Validate()
     {
         ArgumentNullException.ThrowIfNull(Set);
@@ -89,54 +79,71 @@ public sealed record OpenAiSettingsUpdateArguments(
             if (value is not JsonValue jsonValue ||
                 !(jsonValue.TryGetValue<string>(out _) ||
                   jsonValue.TryGetValue<bool>(out _) ||
-                  IsSupportedNumber(jsonValue)))
+                  SchemaConstraints.IsSupportedNumber(jsonValue)))
             {
                 throw new InvalidOperationException("Setting updates can contain only string, boolean, or numeric values.");
             }
         }
     }
-
-    internal static bool IsSupportedNumber(JsonValue value)
-    {
-        // Parsed numbers support double extraction. Constructed values retain their original numeric type.
-        if (value.TryGetValue<double>(out var number))
-        {
-            return double.IsFinite(number);
-        }
-
-        return value.TryGetValue<object>(out var scalar) && scalar switch
-        {
-            byte or sbyte or short or ushort or int or uint or long or ulong or Int128 or UInt128 or decimal => true,
-            Half half => Half.IsFinite(half),
-            float single => float.IsFinite(single),
-            _ => false,
-        };
-    }
 }
 
 public sealed record OpenAiSettingsUpdateResult(
-    [property: JsonPropertyName("values")] IReadOnlyDictionary<string, JsonNode?> Values);
-
-public sealed record OpenAiSettingsGroup(
-    [property: JsonPropertyName("title")] string Title,
-    [property: JsonPropertyName("items")] IReadOnlyList<OpenAiSettingsItem> Items)
+    [property: JsonPropertyName("values")] IReadOnlyDictionary<string, JsonNode?> Values)
 {
+    /// <summary>Checks the complete effective settings after persistence.</summary>
+    public void Validate(JsonObject schema)
+    {
+        ArgumentNullException.ThrowIfNull(Values);
+        OpenAiSettingsSchema.ValidateValues(schema, Values, complete: true);
+    }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record OpenAiSettingsGroup(
+    [property: JsonRequired, JsonPropertyName("title")] string Title,
+    [property: JsonRequired, JsonPropertyName("items")] IReadOnlyList<OpenAiSettingsItem> Items) : IJsonOnDeserialized
+{
+    [JsonRequired]
+    [JsonInclude]
     [JsonPropertyName("kind")]
-    public string Kind => "group";
+    public string Kind
+    {
+        get;
+        private init => field = value == "group" ? value : throw new JsonException("Expected a settings group.");
+    } = "group";
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        if (string.IsNullOrWhiteSpace(Title) || Items is null || Items.Any(item => item is null))
+        {
+            throw new JsonException("Expected a titled group of settings items.");
+        }
+    }
 }
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
 [JsonDerivedType(typeof(OpenAiSettingsPropertyItem), "property")]
 [JsonDerivedType(typeof(OpenAiSettingsToolItem), "tool")]
-public abstract record OpenAiSettingsItem;
+public abstract record OpenAiSettingsItem : IJsonOnDeserialized
+{
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        if (this is OpenAiSettingsPropertyItem { Property: null } ||
+            (this is OpenAiSettingsToolItem action && string.IsNullOrWhiteSpace(action.Tool)))
+        {
+            throw new JsonException("Expected a property name or a nonblank tool name.");
+        }
+    }
+}
 
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record OpenAiSettingsPropertyItem(
-    [property: JsonPropertyName("property")] string Property) : OpenAiSettingsItem;
+    [property: JsonRequired, JsonPropertyName("property")] string Property) : OpenAiSettingsItem;
 
 /// <summary>A same-server action accepting empty arguments. Its MCP tool supplies the button title.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record OpenAiSettingsToolItem(
-    [property: JsonPropertyName("tool")] string Tool,
+    [property: JsonRequired, JsonPropertyName("tool")] string Tool,
     [property: JsonPropertyName("description")] string? Description = null) : OpenAiSettingsItem;
 
 /// <summary>Creates the restricted JSON Schema subset supported by ChatGPT settings.</summary>
@@ -165,6 +172,7 @@ public static class OpenAiSettingsSchema
             schema["required"] = new JsonArray(required.Select(static value => (JsonNode?)JsonValue.Create(value)).ToArray());
         }
 
+        ValidateRequired(schema, propertyObject);
         return schema;
     }
 
@@ -224,80 +232,68 @@ public static class OpenAiSettingsSchema
         }
     }
 
-    private static void ValidateProperty(JsonObject property)
+    private static Func<JsonNode?, bool> ValidateProperty(JsonObject property)
     {
         ArgumentNullException.ThrowIfNull(property);
-        var type = property["type"]?.GetValue<string>();
-        if (type is not ("boolean" or "string" or "number" or "integer"))
+        RejectUnsupportedKeywords(property);
+        ArgumentException.ThrowIfNullOrWhiteSpace(SchemaConstraints.ReadString(property["title"]));
+        if (property.TryGetPropertyValue("description", out var description))
         {
-            throw new ArgumentException("Settings support boolean, string, number, and integer properties only.", nameof(property));
+            _ = SchemaConstraints.ReadString(description);
         }
 
-        ArgumentException.ThrowIfNullOrWhiteSpace(property["title"]?.GetValue<string>());
+        return SchemaConstraints.Scalar(property, SchemaConstraints.ReadString(property["type"]));
+    }
 
-        var minLength = property["minLength"]?.GetValue<int>();
-        var maxLength = property["maxLength"]?.GetValue<int>();
-        if (minLength < 0 || maxLength < 0 || (minLength is not null && maxLength < minLength))
+    private static void RejectUnsupportedKeywords(JsonObject schema)
+    {
+        if (SchemaConstraints.HasAny(schema, "$ref", "oneOf", "anyOf", "allOf", "default"))
         {
-            throw new ArgumentOutOfRangeException(nameof(property), "String length bounds are invalid.");
-        }
-
-        if (type is "number" or "integer")
-        {
-            var minimum = ReadConstraint(property, "minimum");
-            var maximum = ReadConstraint(property, "maximum");
-            if (minimum is { } lower && maximum is { } upper && lower.CompareTo(upper) > 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(property), "Numeric bounds are invalid.");
-            }
-        }
-
-        if (ReadConstraint(property, "multipleOf") is { Sign: <= 0 })
-        {
-            throw new ArgumentOutOfRangeException(nameof(property), "multipleOf must be positive.");
+            throw new ArgumentException("Settings do not support schema references, composition or defaults.", nameof(schema));
         }
     }
 
-    private static NumericConstraint? ReadConstraint(JsonObject property, string name)
+    internal static void ValidateValues(JsonObject schema, IEnumerable<KeyValuePair<string, JsonNode?>> values, bool complete)
     {
-        if (!property.TryGetPropertyValue(name, out var node))
+        ArgumentNullException.ThrowIfNull(schema);
+        try
         {
-            return null;
-        }
-
-        if (node is not JsonValue value || !OpenAiSettingsUpdateArguments.IsSupportedNumber(value))
-        {
-            throw new ArgumentException($"{name} must be a finite JSON number.", nameof(property));
-        }
-
-        // Compare the wire digits. Converting to decimal or double can round distinct bounds to the same value.
-        var text = value.ToJsonString();
-        var sign = text[0] == '-' ? -1 : 1;
-        var parts = text.TrimStart('-').Split(['e', 'E']);
-        var exponent = 0;
-        if (parts.Length == 2 && !int.TryParse(parts[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out exponent))
-        {
-            throw new ArgumentOutOfRangeException(nameof(property), $"{name} has an unsupported exponent.");
-        }
-
-        var point = parts[0].IndexOf('.');
-        var fractionLength = point < 0 ? 0 : parts[0].Length - point - 1;
-        var digits = parts[0].Replace(".", string.Empty, StringComparison.Ordinal).TrimStart('0');
-        return digits.Length == 0
-            ? new NumericConstraint(0, 0, string.Empty)
-            : new NumericConstraint(sign, (long)exponent + digits.Length - fractionLength, digits.TrimEnd('0'));
-    }
-
-    private readonly record struct NumericConstraint(int Sign, long Order, string Digits)
-    {
-        public int CompareTo(NumericConstraint other)
-        {
-            if (Sign != other.Sign)
+            RejectUnsupportedKeywords(schema);
+            if (SchemaConstraints.ReadString(schema["type"]) != "object" || schema["properties"] is not JsonObject properties)
             {
-                return Sign.CompareTo(other.Sign);
+                throw new InvalidOperationException("The settings schema must be an object schema with properties.");
             }
 
-            return Sign * (Order != other.Order ? Order.CompareTo(other.Order) : string.CompareOrdinal(Digits, other.Digits));
+            ValidateRequired(schema, properties);
+            var validators = properties.ToDictionary(
+                pair => pair.Key,
+                pair => ValidateProperty(pair.Value as JsonObject ?? throw new ArgumentException("Expected a settings property.")),
+                StringComparer.Ordinal);
+            foreach (var (key, value) in values)
+            {
+                if (!validators.Remove(key, out var validate) || !validate(value))
+                {
+                    throw new InvalidOperationException($"Unknown setting or invalid value for '{key}'.");
+                }
+            }
+
+            if (complete && validators.Count != 0)
+            {
+                throw new InvalidOperationException($"Missing effective settings for {string.Join(", ", validators.Keys)}.");
+            }
+        }
+        catch (ArgumentException exception)
+        {
+            throw new InvalidOperationException("Invalid settings schema or value.", exception);
+        }
+    }
+
+    private static void ValidateRequired(JsonObject schema, JsonObject properties)
+    {
+        if (schema.TryGetPropertyValue("required", out var required) &&
+            (required is not JsonArray keys || keys.Any(key => !properties.ContainsKey(SchemaConstraints.ReadString(key)))))
+        {
+            throw new ArgumentException("Required settings must reference schema properties.", nameof(schema));
         }
     }
 }

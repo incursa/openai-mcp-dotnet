@@ -149,6 +149,166 @@ public sealed class ExtendedFormTests
         OpenAiElicitation.CreateModernRequest("Select", Form(field));
     }
 
+    [Theory]
+    [InlineData("explicit")]
+    [InlineData("implicit")]
+    public void ResourcePickersEnforceBoundsUniquenessAndItemRules(string selection)
+    {
+        var field = JsonNode.Parse("""
+            {
+              "type":"array","minItems":1,"maxItems":2,"uniqueItems":true,
+              "items":{"type":"string","format":"uri","pattern":"^reports:","minLength":12,"maxLength":18},
+              "x-openai-input":{"type":"resource","options":[
+                {"uri":"reports://annual","name":"Annual"},{"uri":"reports://annual","name":"Again"},
+                {"uri":"reports://may","name":"May"},{"uri":"reports://june","name":"June"},
+                {"uri":"reports://a","name":"A"},{"uri":"reports://september","name":"September"},
+                {"uri":"other://annual","name":"Other"}]}
+            }
+            """)!.AsObject();
+        field["x-openai-input"]!["selection"] = selection;
+        var schema = Form(field);
+        OpenAiElicitation.ValidateSelections(schema, Answer("""["reports://annual","reports://may"]"""));
+        foreach (var invalid in new[]
+        {
+            "[]",
+            """["reports://annual","reports://annual"]""",
+            """["reports://may","reports://june","reports://annual"]""",
+            """["other://annual"]""",
+            """["reports://a"]""",
+            """["reports://september"]""",
+            """[1]""",
+        })
+        {
+            Should.Throw<ArgumentException>(() => OpenAiElicitation.ValidateSelections(schema, Answer(invalid)));
+            field["default"] = JsonNode.Parse(invalid);
+            Should.Throw<ArgumentException>(() => OpenAiElicitation.CreateModernRequest("Choose", schema));
+            Should.Throw<ArgumentException>(() => OpenAiElicitation.CreateLegacyRequest("Choose", schema));
+            field.Remove("default");
+        }
+
+        field["uniqueItems"] = false;
+        OpenAiElicitation.ValidateSelections(schema, Answer("""["reports://annual","reports://annual"]"""));
+        if (selection == "explicit")
+        {
+            field["default"] = new JsonArray("reports://annual", "reports://annual");
+            OpenAiElicitation.CreateLegacyRequest("Choose", schema);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"type":"object"}""")]
+    [InlineData("""{"type":"string","minLength":3,"maxLength":2}""")]
+    [InlineData("""{"type":"string","pattern":42}""")]
+    [InlineData("""{"type":"string","pattern":"["}""")]
+    [InlineData("""{"type":"string","enum":["a"],"default":"b"}""")]
+    [InlineData("""{"type":"string","enum":["a"],"enumNames":[]}""")]
+    [InlineData("""{"type":"string","oneOf":[{"const":"a","title":"A"}],"default":"b"}""")]
+    [InlineData("""{"type":"string","oneOf":[],"enum":["a"]}""")]
+    [InlineData("""{"type":"integer","minimum":3,"maximum":2}""")]
+    [InlineData("""{"type":"integer","default":2.1}""")]
+    [InlineData("""{"type":"number","minimum":"1"}""")]
+    [InlineData("""{"type":"boolean","default":null}""")]
+    [InlineData("""{"type":"boolean","minLength":1}""")]
+    [InlineData("""{"type":"array"}""")]
+    [InlineData("""{"type":"array","items":{"type":"integer"}}""")]
+    [InlineData("""{"type":"array","items":{"type":"string","pattern":false}}""")]
+    [InlineData("""{"type":"array","items":{"type":"string","minLength":2,"default":"x"}}""")]
+    [InlineData("""{"type":"array","items":{"type":"string"},"minItems":2,"maxItems":1}""")]
+    [InlineData("""{"type":"array","items":{"type":"string"},"uniqueItems":"true"}""")]
+    [InlineData("""{"type":"array","items":{"enum":["a"]},"default":["b"]}""")]
+    public void BothRequestsRejectInvalidFieldDefinitions(string definition)
+    {
+        var schema = Form(JsonNode.Parse(definition)!.AsObject());
+        Should.Throw<ArgumentException>(() => OpenAiElicitation.CreateModernRequest("Choose", schema));
+        Should.Throw<ArgumentException>(() => OpenAiElicitation.CreateLegacyRequest("Choose", schema));
+    }
+
+    [Theory]
+    [InlineData("""{"type":"string","enum":["yes"]}""", "\"yes\"", "\"no\"")]
+    [InlineData("""{"type":"string","oneOf":[{"const":"a","title":"A"}]}""", "\"a\"", "\"A\"")]
+    [InlineData("""{"type":"string","pattern":"^[a-z]+$"}""", "\"a\"", "\"A\"")]
+    [InlineData("""{"type":"string","minLength":1,"maxLength":1}""", "\"🌟\"", "\"ab\"")]
+    [InlineData("""{"type":"string","minLength":2}""", "\"ab\"", "\"a\"")]
+    [InlineData("""{"type":"string","format":"date"}""", "\"2024-02-29\"", "\"2025-02-29\"")]
+    [InlineData("""{"type":"number","minimum":0}""", "0", "-0.1")]
+    [InlineData("""{"type":"integer","maximum":3}""", "3", "4")]
+    [InlineData("""{"type":"integer"}""", "3", "2.5")]
+    [InlineData("""{"type":"number"}""", "2.5", "\"2.5\"")]
+    [InlineData("""{"type":"boolean","default":true}""", "false", "1")]
+    [InlineData("""{"type":"array","items":{"type":"string","minLength":1}}""", """["yes"]""", """[""]""")]
+    [InlineData("""{"type":"array","items":{"enum":["a"]}}""", """["a"]""", """["a","a"]""")]
+    [InlineData("""{"type":"array","items":{"anyOf":[{"const":"a","title":"A"}]}}""", """["a"]""", """["b"]""")]
+    public void OrdinaryFieldsValidateUnchangedAnswers(string definition, string valid, string invalid)
+    {
+        var schema = Form(JsonNode.Parse(definition)!.AsObject());
+        schema["required"] = new JsonArray("pick");
+        Should.Throw<ArgumentException>(() => OpenAiElicitation.ValidateSelections(schema, new Dictionary<string, JsonElement>()));
+        Should.Throw<ArgumentException>(() => OpenAiElicitation.ValidateSelections(schema, Answer(invalid)));
+        var submitted = Answer(valid);
+        OpenAiElicitation.ValidateSelections(schema, submitted);
+        submitted["pick"].GetRawText().ShouldBe(valid);
+    }
+
+    [Fact]
+    public void OptionalActionDistinguishesAnEmptyValueFromOmission()
+    {
+        var field = new JsonObject { ["type"] = "string" }.WithOptions(new OpenAiFormOption(string.Empty, "Default"));
+        var schema = Form(field).WithAcceptOptionsProperty("pick");
+        var answers = new Dictionary<string, JsonElement>();
+        OpenAiElicitation.ValidateSelections(schema, answers);
+        answers.ShouldBeEmpty();
+        answers = Answer("\"\"");
+        OpenAiElicitation.ValidateSelections(schema, answers);
+        answers["pick"].GetString().ShouldBe(string.Empty);
+        Should.Throw<ArgumentException>(() => field.WithOptions(new OpenAiFormOption("a", " ")));
+    }
+
+    [Theory]
+    [InlineData("application/pdf;v=1")]
+    [InlineData("application/p(df)")]
+    [InlineData("application/p:df")]
+    [InlineData("image/π")]
+    [InlineData("text/plain ")]
+    [InlineData(".jpg,.png")]
+    public void AcceptRequiresSingleExtensionsOrMimeTokens(string invalid)
+    {
+        var field = new JsonObject { ["type"] = "string" };
+        field.WithResourceInput([], new OpenAiUserResourceOptions(Accept: [".pdf", "image/*", "image/svg+xml"]));
+        Should.Throw<ArgumentException>(() => field.WithResourceInput([], new OpenAiUserResourceOptions(Accept: [invalid])));
+    }
+
+    [Fact]
+    public void ResourcePreviewTargetsRoundTripThroughSdkMetadata()
+    {
+        var tool = new OpenAiPreviewTarget("open", new JsonObject { ["page"] = 1 });
+        var link = new OpenAiPreviewTarget(new ResourceLinkBlock { Name = "A", Uri = "reports://annual" });
+        var resource = new Resource { Name = "A", Uri = "reports://annual" }.WithOpenAiPreview(tool);
+        var target = resource.Meta!["openai/preview"]!["target"]!;
+        target["type"]!.GetValue<string>().ShouldBe("mcp_app_tool");
+        target.Deserialize<OpenAiPreviewTarget>(OpenAiMcpJson.Default)!.Arguments!["page"]!.GetValue<int>().ShouldBe(1);
+        resource.WithOpenAiPreview(link);
+        target = resource.Meta["openai/preview"]!["target"]!;
+        target.Deserialize<OpenAiPreviewTarget>(OpenAiMcpJson.Default)!.Link!.Uri.ShouldBe("reports://annual");
+        new JsonObject { ["type"] = "string" }.WithResourceInput([resource]);
+    }
+
+    [Theory]
+    [InlineData("""{"type":"mcp_app_tool","name":" "}""")]
+    [InlineData("""{"type":"mcp_app_tool","name":"open","arguments":[]}""")]
+    [InlineData("""{"type":"mcp_app_tool","name":"open","extra":true}""")]
+    [InlineData("""{"type":"resource_link","name":"A"}""")]
+    [InlineData("""{"type":"resource_link","name":"A","uri":"relative"}""")]
+    [InlineData("""{"type":"unknown"}""")]
+    public void RawResourcesRejectInvalidPreviewTargets(string target)
+    {
+        var field = new JsonObject { ["type"] = "string" }.WithResourceInput([new Resource { Name = "A", Uri = "reports://annual" }]);
+        field["x-openai-input"]!["options"]![0]!["_meta"] = new JsonObject
+        {
+            ["openai/preview"] = new JsonObject { ["target"] = JsonNode.Parse(target) },
+        };
+        Should.Throw<ArgumentException>(() => OpenAiElicitation.CreateLegacyRequest("Choose", Form(field)));
+    }
+
     private static JsonObject Form(JsonObject field) => new()
     {
         ["type"] = "object",

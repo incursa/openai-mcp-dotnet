@@ -49,6 +49,7 @@ public enum OpenAiResourceRepresentation
     Blob,
 }
 
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record OpenAiResourceWriteParams
 {
     [JsonConstructor]
@@ -152,19 +153,58 @@ public enum OpenAiMessageTarget
     New,
 }
 
+internal sealed class MessageTargetConverter : JsonConverter<OpenAiMessageTarget>
+{
+    public override OpenAiMessageTarget Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        (reader.TokenType == JsonTokenType.String ? reader.GetString() : null) switch
+        {
+            "active" => OpenAiMessageTarget.Active,
+            "new" => OpenAiMessageTarget.New,
+            _ => throw new JsonException("Expected active or new."),
+        };
+
+    public override void Write(Utf8JsonWriter writer, OpenAiMessageTarget value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value switch
+        {
+            OpenAiMessageTarget.Active => "active",
+            OpenAiMessageTarget.New => "new",
+            _ => throw new JsonException("Expected active or new."),
+        });
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record OpenAiMessageOptions(
-    [property: JsonPropertyName("target")] OpenAiMessageTarget Target = OpenAiMessageTarget.Active,
+    [property: JsonPropertyName("target"), JsonConverter(typeof(MessageTargetConverter))] OpenAiMessageTarget Target = OpenAiMessageTarget.Active,
     [property: JsonPropertyName("send")] bool Send = true);
 
 public sealed record OpenAiMessageParams(
     IReadOnlyList<ContentBlock> Content,
-    [property: JsonPropertyName("_meta")] JsonObject? Meta = null)
+    [property: JsonPropertyName("_meta")] JsonObject? Meta = null) : IJsonOnDeserialized
 {
+    [JsonRequired]
     [JsonPropertyName("content")]
-    public IReadOnlyList<ContentBlock> Content { get; init; } = OpenAiModelContextParams.ValidateContent(Content);
+    public IReadOnlyList<ContentBlock> Content
+    {
+        get;
+        init => field = OpenAiModelContextParams.ValidateContent(value);
+    } = OpenAiModelContextParams.ValidateContent(Content);
 
+    [JsonRequired]
+    [JsonInclude]
     [JsonPropertyName("role")]
-    public string Role => "user";
+    public string Role
+    {
+        get;
+        private init => field = value == "user" ? value : throw new JsonException("Messages require the user role.");
+    } = "user";
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        if (Meta?.TryGetPropertyValue(OpenAiMcpConstants.MessageCapability, out var options) == true)
+        {
+            _ = options.Deserialize<OpenAiMessageOptions>(OpenAiMcpJson.Default) ?? throw new JsonException("Missing message options.");
+        }
+    }
 
     public static OpenAiMessageParams Create(IReadOnlyList<ContentBlock> content, OpenAiMessageOptions? options = null)
     {
@@ -250,10 +290,19 @@ public sealed record OpenAiFileOpenParams(string Path)
 
 /// <summary>Bounds in CSS pixels in the host context's occluding rectangle array.</summary>
 public sealed record OpenAiOccludingRect(
-    [property: JsonPropertyName("x")] double X,
-    [property: JsonPropertyName("y")] double Y,
-    [property: JsonPropertyName("width")] double Width,
-    [property: JsonPropertyName("height")] double Height);
+    [property: JsonRequired, JsonNumberHandling(JsonNumberHandling.Strict), JsonPropertyName("x")] double X,
+    [property: JsonRequired, JsonNumberHandling(JsonNumberHandling.Strict), JsonPropertyName("y")] double Y,
+    [property: JsonRequired, JsonNumberHandling(JsonNumberHandling.Strict), JsonPropertyName("width")] double Width,
+    [property: JsonRequired, JsonNumberHandling(JsonNumberHandling.Strict), JsonPropertyName("height")] double Height) : IJsonOnDeserialized
+{
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        if (!double.IsFinite(X) || !double.IsFinite(Y) || !double.IsFinite(Width) || !double.IsFinite(Height))
+        {
+            throw new JsonException("Rectangle coordinates and dimensions must be finite.");
+        }
+    }
+}
 
 /// <summary>Replacement content for a single app instance's ui/update-model-context request.</summary>
 public sealed record OpenAiModelContextParams(
@@ -288,4 +337,18 @@ public sealed record OpenAiModelContextHostState(
 
     [JsonPropertyName("content")]
     public IReadOnlyList<ContentBlock>? Content { get; } = Content is null ? null : OpenAiModelContextParams.ValidateContent(Content);
+}
+
+/// <summary>Response metadata from ui/update-model-context.</summary>
+public sealed record OpenAiModelContextMetadata(OpenAiModelContextUpdateResult ModelContext)
+{
+    [JsonPropertyName(OpenAiMcpConstants.ModelContextCapability)]
+    public OpenAiModelContextUpdateResult ModelContext { get; } = ModelContext ?? throw new JsonException("Missing model context metadata.");
+}
+
+/// <summary>Identifies a model context update acknowledged by the host.</summary>
+public sealed record OpenAiModelContextUpdateResult(string UpdateId)
+{
+    [JsonPropertyName("updateId")]
+    public string UpdateId { get; } = !string.IsNullOrEmpty(UpdateId) ? UpdateId : throw new JsonException("Missing context update ID.");
 }
