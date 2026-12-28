@@ -16,9 +16,12 @@ using System.Net.ServerSentEvents;
 using System.Text.Json.Nodes;
 using Incursa.OpenAI.Mcp.Extensions;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 using Shouldly;
 using Xunit;
 
@@ -141,6 +144,21 @@ public sealed class McpDiscoveryTests(LoopbackFactory factory, ITestOutputHelper
         projectContent["uri"]!.GetValue<string>().ShouldBe(projectUri);
         projectContent["mimeType"]!.GetValue<string>().ShouldBe("application/json");
         JsonNode.Parse(projectContent["text"]!.GetValue<string>())!["id"]!.GetValue<string>().ShouldBe("project_refresh");
+    }
+
+    [Fact]
+    public async Task Registered_mention_search_advertises_the_supplied_hint()
+    {
+        var services = new ServiceCollection();
+        services.AddMcpServer().WithOpenAiMentionSearch(
+            "projects.search",
+            "Search projects",
+            static (_, _, _) => Task.FromResult(new OpenAiMentionSearchResult([])),
+            searchHint: "projects");
+        await using var provider = services.BuildServiceProvider();
+        var options = provider.GetRequiredService<IOptions<McpServerOptions>>().Value;
+        var mentions = options.Capabilities!.Extensions![OpenAiMcpConstants.MentionsCapability];
+        AssertJson((JsonNode)mentions, """{"searchTool":"projects.search","searchHint":"projects"}""");
     }
 
     [Fact]

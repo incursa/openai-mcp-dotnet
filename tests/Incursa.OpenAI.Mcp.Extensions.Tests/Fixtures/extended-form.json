@@ -1,0 +1,82 @@
+{
+  "type": "object",
+  "properties": {
+    "part": {
+      "type": "string",
+      "title": "Reference file",
+      "format": "uri",
+      "x-openai-input": {
+        "type": "resource",
+        "options": [
+          {
+            "uri": "cad://parts/hex-bolt",
+            "name": "hex-bolt",
+            "title": "M6 hex bolt",
+            "_meta": {
+              "openai/thumbnail": {
+                "src": "https://example.com/hex-bolt.png"
+              },
+              "openai/preview": {
+                "target": {
+                  "type": "mcp_app_tool",
+                  "name": "cad.open",
+                  "arguments": {
+                    "file": {
+                      "name": "hex-bolt.stl",
+                      "resourceUri": "cad://parts/hex-bolt"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "uri": "cad://parts/washer",
+            "name": "washer",
+            "title": "M6 washer"
+          }
+        ],
+        "userOptions": {
+          "kind": "file",
+          "accept": [
+            ".stl",
+            ".step"
+          ]
+        }
+      },
+      "default": "cad://parts/hex-bolt"
+    },
+    "note": {
+      "type": "string"
+    },
+    "mode": {
+      "type": "string",
+      "oneOf": [
+        {
+          "const": "open",
+          "title": "Open",
+          "description": "View part",
+          "x-openai-thumbnail": {
+            "src": "https://example.com/open.png"
+          }
+        }
+      ]
+    }
+  },
+  "required": [
+    "mode"
+  ],
+  "x-openai-groups": [
+    {
+      "properties": [
+        "part"
+      ]
+    },
+    {
+      "properties": [
+        "note"
+      ]
+    }
+  ],
+  "x-openai-accept-options-property": "mode"
+}

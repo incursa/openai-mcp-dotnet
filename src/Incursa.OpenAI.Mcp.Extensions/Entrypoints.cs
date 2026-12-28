@@ -76,9 +76,9 @@ public static class OpenAiUiMetadata
     private static void ValidateEntrypoints(OpenAiEntryPoint[] entrypoints)
     {
         ArgumentNullException.ThrowIfNull(entrypoints);
-        if (entrypoints.Length is < 1 or > 3)
+        if (entrypoints.Length is < 1 or > 4)
         {
-            throw new ArgumentOutOfRangeException(nameof(entrypoints), "One to three entrypoints are allowed.");
+            throw new ArgumentOutOfRangeException(nameof(entrypoints), "One to four entrypoints are allowed.");
         }
 
         if (entrypoints.Any(static entrypoint => entrypoint is null))
@@ -140,6 +140,7 @@ public sealed record OpenAiFileEntryPoint : OpenAiEntryPoint
     };
 }
 
+/// <summary>App-relative URL in initial host context, mobile updates and navigate notification parameters.</summary>
 public sealed record OpenAiDeepLinkState(string Url)
 {
     [JsonPropertyName("url")]
@@ -148,9 +149,11 @@ public sealed record OpenAiDeepLinkState(string Url)
     private static string Validate(string value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
-        if (!value.StartsWith("/", StringComparison.Ordinal) || value.Contains("#", StringComparison.Ordinal))
+        if (!value.StartsWith("/", StringComparison.Ordinal) ||
+            (value.Length > 1 && value[1] is '/' or '\\') ||
+            value.Contains("#", StringComparison.Ordinal))
         {
-            throw new ArgumentException("A deep-link path must start with '/' and cannot contain a fragment.", nameof(value));
+            throw new ArgumentException("A deep-link path must start with a single slash and contain no authority or fragment.", nameof(value));
         }
 
         return value;
@@ -165,6 +168,10 @@ public static class OpenAiDeepLinks
     public static Uri CreateMobileUri(string pluginId, string? marketplace, string toolName, string appRelativeUrl = "/") =>
         Create("chatgpt", pluginId, marketplace, toolName, appRelativeUrl);
 
+    /// <summary>Creates a web link to a global entrypoint published directly to ChatGPT.</summary>
+    public static Uri CreateWebUri(string pluginId, string toolName, string appRelativeUrl = "/") =>
+        Create("https", pluginId, null, toolName, appRelativeUrl);
+
     private static Uri Create(string scheme, string pluginId, string? marketplace, string toolName, string appRelativeUrl)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
@@ -175,6 +182,7 @@ public static class OpenAiDeepLinks
         var authority = string.IsNullOrWhiteSpace(marketplace)
             ? encodedPlugin
             : $"{encodedPlugin}@{Uri.EscapeDataString(marketplace)}";
-        return new Uri($"{scheme}://plugins/{authority}/app/{Uri.EscapeDataString(toolName)}?path={Uri.EscapeDataString(appRelativeUrl)}");
+        var prefix = scheme == "https" ? "https://chatgpt.com/plugins" : $"{scheme}://plugins";
+        return new Uri($"{prefix}/{authority}/app/{Uri.EscapeDataString(toolName)}?path={Uri.EscapeDataString(appRelativeUrl)}");
     }
 }

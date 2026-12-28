@@ -1,0 +1,8 @@
+{
+  "extensions": {
+    "openai/mentions": {
+      "searchTool": "cad.mentions",
+      "searchHint": "parts"
+    }
+  }
+}

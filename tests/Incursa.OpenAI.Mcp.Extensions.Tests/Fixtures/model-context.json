@@ -1,0 +1,29 @@
+{
+  "content": [
+    {
+      "type": "resource",
+      "_meta": {
+        "openai/title": "M6 hex bolt",
+        "openai/description": "20 mm long"
+      },
+      "resource": {
+        "uri": "cad://parts/hex-bolt",
+        "mimeType": "application/json",
+        "text": "{\"thread\":\"M6\",\"lengthMm\":20}"
+      }
+    },
+    {
+      "type": "resource_link",
+      "uri": "cad://parts/washer",
+      "name": "washer",
+      "_meta": {
+        "openai/group": {
+          "title": "Parts"
+        }
+      }
+    }
+  ],
+  "structuredContent": {
+    "page": 1
+  }
+}

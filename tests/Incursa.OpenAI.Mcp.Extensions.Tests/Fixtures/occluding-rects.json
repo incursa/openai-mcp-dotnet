@@ -1,0 +1,10 @@
+{
+  "openai/occludingRects": [
+    {
+      "x": 120,
+      "y": 520,
+      "width": 640,
+      "height": 96
+    }
+  ]
+}

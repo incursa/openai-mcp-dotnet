@@ -1,0 +1,7 @@
+{
+  "jsonrpc": "2.0",
+  "method": "openai/notifications/deepLink",
+  "params": {
+    "url": "https://docs.example.com/doc/42?view=full#comments"
+  }
+}

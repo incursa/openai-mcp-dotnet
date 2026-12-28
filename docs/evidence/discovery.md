@@ -9,7 +9,7 @@ dotnet test tests/Incursa.OpenAI.Mcp.ReferenceApp.Tests -c Release \
 
 The scripted client uses SDK 2.4.1 `McpClient` and `HttpClientTransport` over Streamable HTTP against the in-process ASP.NET Core reference server at `/mcp`. The test captures the original JSON-RPC response from each HTTP body or SSE message before SDK deserialization. Both protocol versions exercise discovery, tool and resource listing, UI read, and tool calls. The transcript below records the legacy handshake and a complete modern catalog sequence.
 
-Live ChatGPT installation, global and thread navigation, inline and fullscreen rendering, deep-link delivery, and the composer picker are unverified. The test verifies deep-link URL construction against the discovered global tool. Pinned host-context fixtures cover the separate MCP Apps messages. [Upstream references](../upstream-references.md)
+Live ChatGPT installation, global and thread navigation, inline and fullscreen rendering, deep-link delivery, and the composer picker are unverified. The test verifies deep-link URL construction against the discovered global tool. Pinned host-context and navigation fixtures cover the separate MCP Apps messages. [Upstream references](../upstream-references.md)
 
 ## Legacy `initialize`
 

@@ -1,0 +1,39 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "units": {
+        "type": "string",
+        "title": "Measurement units",
+        "enum": [
+          "mm",
+          "in"
+        ]
+      },
+      "showGrid": {
+        "type": "boolean",
+        "title": "Show grid"
+      }
+    }
+  },
+  "values": {
+    "units": "in",
+    "showGrid": false
+  },
+  "layout": [
+    {
+      "kind": "group",
+      "title": "Display",
+      "items": [
+        {
+          "kind": "property",
+          "property": "units"
+        },
+        {
+          "kind": "tool",
+          "tool": "cad.library"
+        }
+      ]
+    }
+  ]
+}

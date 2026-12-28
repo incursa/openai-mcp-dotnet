@@ -1,6 +1,9 @@
 {
   "ui": {
-    "resourceUri": "ui://bits-and-bolts/library"
+    "resourceUri": "ui://bits-and-bolts/global-v35",
+    "visibility": [
+      "app"
+    ]
   },
   "openai/ui": {
     "entrypoints": [

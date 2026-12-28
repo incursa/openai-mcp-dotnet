@@ -1,0 +1,10 @@
+{
+  "targets": [
+    {
+      "mcpUrl": "https://mcp.example.com/acme/mcp"
+    },
+    {
+      "appId": "asdk_app_0123456789abcdef0123456789abcdef"
+    }
+  ]
+}

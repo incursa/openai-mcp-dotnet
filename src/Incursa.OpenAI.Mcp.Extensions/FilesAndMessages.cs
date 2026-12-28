@@ -157,20 +157,17 @@ public sealed record OpenAiMessageOptions(
     [property: JsonPropertyName("send")] bool Send = true);
 
 public sealed record OpenAiMessageParams(
-    [property: JsonPropertyName("content")] IReadOnlyList<ContentBlock> Content,
+    IReadOnlyList<ContentBlock> Content,
     [property: JsonPropertyName("_meta")] JsonObject? Meta = null)
 {
+    [JsonPropertyName("content")]
+    public IReadOnlyList<ContentBlock> Content { get; init; } = OpenAiModelContextParams.ValidateContent(Content);
+
     [JsonPropertyName("role")]
     public string Role => "user";
 
     public static OpenAiMessageParams Create(IReadOnlyList<ContentBlock> content, OpenAiMessageOptions? options = null)
     {
-        ArgumentNullException.ThrowIfNull(content);
-        if (content.Any(static block => block is AudioContentBlock))
-        {
-            throw new NotSupportedException("OpenAI message extensions do not support audio content.");
-        }
-
         var selected = options ?? new OpenAiMessageOptions();
         return new OpenAiMessageParams(
             content,
@@ -200,7 +197,7 @@ public static class OpenAiFileContext
         return true;
     }
 
-    private static bool IsPortableFullyQualifiedPath(string candidate)
+    internal static bool IsPortableFullyQualifiedPath(string candidate)
     {
         if (candidate.IndexOf('\0') >= 0)
         {
@@ -240,4 +237,55 @@ public static class OpenAiFileContext
             ["representation"] = representation == OpenAiResourceRepresentation.Text ? "text" : "blob",
         },
     };
+}
+
+/// <summary>Parameters for opening an absolute path in the execution host's filesystem.</summary>
+public sealed record OpenAiFileOpenParams(string Path)
+{
+    [JsonPropertyName("path")]
+    public string Path { get; } = !string.IsNullOrWhiteSpace(Path) && OpenAiFileContext.IsPortableFullyQualifiedPath(Path)
+        ? Path
+        : throw new ArgumentException("An absolute file path is required.", nameof(Path));
+}
+
+/// <summary>Bounds in CSS pixels in the host context's occluding rectangle array.</summary>
+public sealed record OpenAiOccludingRect(
+    [property: JsonPropertyName("x")] double X,
+    [property: JsonPropertyName("y")] double Y,
+    [property: JsonPropertyName("width")] double Width,
+    [property: JsonPropertyName("height")] double Height);
+
+/// <summary>Replacement content for a single app instance's ui/update-model-context request.</summary>
+public sealed record OpenAiModelContextParams(
+    IReadOnlyList<ContentBlock>? Content = null,
+    [property: JsonPropertyName("structuredContent")] JsonObject? StructuredContent = null)
+{
+    [JsonPropertyName("content")]
+    public IReadOnlyList<ContentBlock>? Content { get; } = Content is null ? null : ValidateContent(Content);
+
+    internal static IReadOnlyList<ContentBlock> ValidateContent(IReadOnlyList<ContentBlock> content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (content.Any(static block => block is not (TextContentBlock or ImageContentBlock or ResourceLinkBlock or EmbeddedResourceBlock)))
+        {
+            throw new NotSupportedException("Messages and model context support text, images, resource links and embedded resources.");
+        }
+
+        return content;
+    }
+}
+
+/// <summary>Current openai/modelContext host state. A null state indicates cleared context.</summary>
+public sealed record OpenAiModelContextHostState(
+    string UpdateId,
+    IReadOnlyList<ContentBlock>? Content = null,
+    [property: JsonPropertyName("structuredContent")] JsonObject? StructuredContent = null)
+{
+    [JsonPropertyName("updateId")]
+    public string UpdateId { get; } = !string.IsNullOrEmpty(UpdateId)
+        ? UpdateId
+        : throw new ArgumentException("A context update ID is required.", nameof(UpdateId));
+
+    [JsonPropertyName("content")]
+    public IReadOnlyList<ContentBlock>? Content { get; } = Content is null ? null : OpenAiModelContextParams.ValidateContent(Content);
 }
