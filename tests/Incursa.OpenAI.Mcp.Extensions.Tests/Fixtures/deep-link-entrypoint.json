@@ -1,0 +1,15 @@
+{
+  "ui": {
+    "resourceUri": "ui://docs/viewer"
+  },
+  "openai/ui": {
+    "entrypoints": [
+      {
+        "type": "deepLink",
+        "patterns": [
+          "https://docs.example.com/doc/*"
+        ]
+      }
+    ]
+  }
+}

@@ -20,11 +20,16 @@ public static class OpenAiMcpConstants
     public const string UiMetadata = "openai/ui";
     public const string ResourceMetadata = "openai/resource";
     public const string DeepLinkContext = "openai/deepLink";
+    public const string NavigateMethod = "openai/notifications/navigate";
+    public const string DeepLinkNotificationMethod = "openai/notifications/deepLink";
+    public const string SetReusePatternsMethod = "openai/deepLink/setReusePatterns";
+    public const string OccludingRectsContext = "openai/occludingRects";
+    public const string FilesCapability = "openai/files";
     public const string SettingsCapability = "openai/settings";
     public const string MentionsCapability = "openai/mentions";
     public const string ElicitationCapability = "openai/elicitation";
     public const string MessageCapability = "openai/message";
-    public const string ModelContextCapability = "openai/model-context";
+    public const string ModelContextCapability = "openai/modelContext";
     public const string FormElicitationMethod = "openai/elicitation/create";
     public const string ResourceWriteMethod = "openai/resources/write";
     public const string FileOpenMethod = "openai/files/open";

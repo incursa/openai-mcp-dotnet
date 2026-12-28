@@ -1,0 +1,7 @@
+{
+  "jsonrpc": "2.0",
+  "method": "openai/notifications/navigate",
+  "params": {
+    "url": "/parts/part_joystick"
+  }
+}

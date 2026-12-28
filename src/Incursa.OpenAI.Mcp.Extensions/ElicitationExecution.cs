@@ -36,7 +36,7 @@ public static class OpenAiElicitationExecution
     /// <param name="cancellationToken">Cancellation for the current request.</param>
     /// <remarks>
     /// For modern clients, the first call throws <see cref="InputRequiredException"/> for the SDK to handle.
-    /// The caller owns state verification and validation of any returned form values.
+    /// The adapter checks submit actions and resource choices. The caller verifies state, authorization and field constraints.
     /// Enable legacy server requests only on a bidirectional transport, such as stateful Streamable HTTP.
     /// </remarks>
     public static async ValueTask<ElicitResult?> RequestFormAsync(
@@ -64,8 +64,7 @@ public static class OpenAiElicitationExecution
 
             if (context.Params.InputResponses?.TryGetValue(inputKey, out var response) == true)
             {
-                return response.Deserialize(InputResponse.ElicitResultJsonTypeInfo)
-                    ?? throw new McpProtocolException("The form response is missing.", McpErrorCode.InvalidParams);
+                return CheckResponse(response.Deserialize(InputResponse.ElicitResultJsonTypeInfo), requestedSchema);
             }
 
             var request = OpenAiElicitation.CreateModernRequest(message, requestedSchema);
@@ -91,7 +90,28 @@ public static class OpenAiElicitationExecution
             },
             cancellationToken).ConfigureAwait(false);
 
-        return reply.Result?.Deserialize(InputResponse.ElicitResultJsonTypeInfo)
-            ?? throw new McpProtocolException("The form response is missing.", McpErrorCode.InvalidParams);
+        return CheckResponse(reply.Result?.Deserialize(InputResponse.ElicitResultJsonTypeInfo), requestedSchema);
+    }
+
+    private static ElicitResult CheckResponse(ElicitResult? result, JsonObject schema)
+    {
+        if (result is null)
+        {
+            throw new McpProtocolException("The form response is missing.", McpErrorCode.InvalidParams);
+        }
+
+        if (result.Action == "accept")
+        {
+            try
+            {
+                OpenAiElicitation.ValidateSelections(schema, result.Content!);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new McpProtocolException("Invalid form selection.", exception, McpErrorCode.InvalidParams);
+            }
+        }
+
+        return result;
     }
 }

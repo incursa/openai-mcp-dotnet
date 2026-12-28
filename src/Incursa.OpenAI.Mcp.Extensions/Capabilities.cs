@@ -68,27 +68,39 @@ public sealed class OpenAiServerCapabilities
         return this;
     }
 
-    public OpenAiServerCapabilities AddMentions(string searchTool)
+    public OpenAiServerCapabilities AddMentions(string searchTool) => AddMentions(searchTool, null);
+
+    /// <summary>Advertises a registered resource search and optionally describes its results.</summary>
+    public OpenAiServerCapabilities AddMentions(string searchTool, string? searchHint)
     {
-        extensions[OpenAiMcpConstants.MentionsCapability] = new JsonObject
+        var mentions = new JsonObject
         {
             ["searchTool"] = RequireName(searchTool, nameof(searchTool)),
         };
+        if (searchHint is not null)
+        {
+            mentions["searchHint"] = RequireName(searchHint, nameof(searchHint));
+        }
+
+        extensions[OpenAiMcpConstants.MentionsCapability] = mentions;
         return this;
     }
 
+    /// <summary>Builds the client form declaration for compatibility. Servers should read this declaration from the client.</summary>
     public OpenAiServerCapabilities AddFormElicitation()
     {
         extensions[OpenAiMcpConstants.ElicitationCapability] = new JsonObject { ["form"] = new JsonObject() };
         return this;
     }
 
+    /// <summary>Builds the messaging declaration for host metadata. Omit this from server discovery.</summary>
     public OpenAiServerCapabilities AddMessageSending()
     {
         extensions[OpenAiMcpConstants.MessageCapability] = new JsonObject();
         return this;
     }
 
+    /// <summary>Builds the model context declaration for host metadata. Omit this from server discovery.</summary>
     public OpenAiServerCapabilities AddModelContext()
     {
         extensions[OpenAiMcpConstants.ModelContextCapability] = new JsonObject();

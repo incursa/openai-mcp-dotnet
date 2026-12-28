@@ -102,7 +102,16 @@ public static class McpRegistrationExtensions
         this IMcpServerBuilder builder,
         string name,
         string description,
-        Func<OpenAiMentionSearchParams, RequestContext<CallToolRequestParams>, CancellationToken, Task<OpenAiMentionSearchResult>> search)
+        Func<OpenAiMentionSearchParams, RequestContext<CallToolRequestParams>, CancellationToken, Task<OpenAiMentionSearchResult>> search) =>
+        builder.WithOpenAiMentionSearch(name, description, search, null);
+
+    /// <summary>Registers resource-link search with an optional nonblank composer hint before connecting.</summary>
+    public static IMcpServerBuilder WithOpenAiMentionSearch(
+        this IMcpServerBuilder builder,
+        string name,
+        string description,
+        Func<OpenAiMentionSearchParams, RequestContext<CallToolRequestParams>, CancellationToken, Task<OpenAiMentionSearchResult>> search,
+        string? searchHint)
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -134,7 +143,7 @@ public static class McpRegistrationExtensions
             });
 
         tool.ProtocolTool.AsOpenAiMentionSearch();
-        return builder.WithTools([tool])
-            .WithOpenAiCapabilities(new OpenAiServerCapabilities().AddMentions(tool.ProtocolTool.Name));
+        var capabilities = new OpenAiServerCapabilities().AddMentions(tool.ProtocolTool.Name, searchHint);
+        return builder.WithTools([tool]).WithOpenAiCapabilities(capabilities);
     }
 }

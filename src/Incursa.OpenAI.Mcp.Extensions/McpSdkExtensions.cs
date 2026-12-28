@@ -41,6 +41,69 @@ public static class McpSdkExtensions
         return resource;
     }
 
+    /// <summary>Requests additional desktop sandbox permissions on UI resource content. Standard permissions and CSP remain separate.</summary>
+    public static ResourceContents WithOpenAiPermissions(
+        this ResourceContents resource,
+        bool localNetwork = false,
+        bool loopbackNetwork = false)
+    {
+        ArgumentNullException.ThrowIfNull(resource);
+        if (!localNetwork && !loopbackNetwork)
+        {
+            return resource;
+        }
+
+        resource.Meta ??= new JsonObject();
+        var ui = resource.Meta[OpenAiMcpConstants.UiMetadata] ??= new JsonObject();
+        var permissions = ui["permissions"] ??= new JsonObject();
+        if (localNetwork)
+        {
+            permissions["localNetwork"] = new JsonObject();
+        }
+
+        if (loopbackNetwork)
+        {
+            permissions["loopbackNetwork"] = new JsonObject();
+        }
+
+        return resource;
+    }
+
+    /// <summary>Adds optional attachment labels to a text, image or embedded resource block.</summary>
+    public static T WithOpenAiPresentation<T>(this T block, string? title = null, string? description = null)
+        where T : ContentBlock
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        if (block is not (TextContentBlock or ImageContentBlock or EmbeddedResourceBlock))
+        {
+            throw new ArgumentException("Only text, images and embedded resources support presentation metadata.", nameof(block));
+        }
+
+        if (title is not null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(title);
+            (block.Meta ??= new JsonObject())["openai/title"] = title;
+        }
+
+        if (description is not null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(description);
+            (block.Meta ??= new JsonObject())["openai/description"] = description;
+        }
+
+        return block;
+    }
+
+    /// <summary>Groups related model-context blocks by title, including resource links.</summary>
+    public static T WithOpenAiGroup<T>(this T block, string title)
+        where T : ContentBlock
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        (block.Meta ??= new JsonObject())["openai/group"] = new JsonObject { ["title"] = title };
+        return block;
+    }
+
     /// <summary>Marks a search tool as read-only and app-visible, as required by composer mentions.</summary>
     public static Tool AsOpenAiMentionSearch(this Tool tool)
     {

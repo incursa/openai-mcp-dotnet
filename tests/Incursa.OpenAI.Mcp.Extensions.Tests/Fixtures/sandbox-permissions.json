@@ -1,0 +1,14 @@
+{
+  "ui": {
+    "csp": {
+      "connectDomains": [
+        "http://localhost:3000"
+      ]
+    }
+  },
+  "openai/ui": {
+    "permissions": {
+      "loopbackNetwork": {}
+    }
+  }
+}

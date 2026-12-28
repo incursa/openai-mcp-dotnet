@@ -19,7 +19,7 @@ rg 'name="[FTP]:.*(HttpServerSessionMode|HttpServerTransportOptions.SessionMode)
 | Client dispatch | `McpClientHandlers.ElicitationHandler` handles standard `elicitation/create` requests and MRTR input requests of that method. The built-in client has no handler registration for the namespaced legacy method. The legacy test uses public `IClientTransport` and `ITransport` to answer that method through the official HTTP transport. |
 | HTTP | Stateless Streamable HTTP supports MRTR on MCP `2026-07-28`. Legacy server-initiated requests require a stateful session with affinity. `StatefulForInitializeClients` enables those sessions and continues serving modern calls statelessly. A fully stateful endpoint requires modern clients to downgrade, as its sessions depend on `initialize`. |
 
-[Pinned SDK source](https://github.com/modelcontextprotocol/csharp-sdk/tree/668a3f817e379f3b74353328ea75b9ac476c56eb) · [Pinned extended form specification](https://github.com/openai/mcp-extensions/blob/36f8b38df179144b44d157133bbc5f7c6e353ace/docs/spec.md#openai-form-elicitation)
+[Pinned SDK source](https://github.com/modelcontextprotocol/csharp-sdk/tree/668a3f817e379f3b74353328ea75b9ac476c56eb) · [Pinned extended form specification](https://github.com/openai/mcp-extensions/blob/8ffe0f651cf6118f666f6c3e76904b1d98a86ae9/docs/spec.md#openai-form-elicitation)
 
 ## Protocol verification
 

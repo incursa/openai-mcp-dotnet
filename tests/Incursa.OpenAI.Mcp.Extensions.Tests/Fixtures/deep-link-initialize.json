@@ -3,10 +3,15 @@
   "id": 0,
   "result": {
     "protocolVersion": "2026-01-26",
-    "hostInfo": { "name": "example-host", "version": "1.0.0" },
+    "hostInfo": {
+      "name": "example-host",
+      "version": "1.0.0"
+    },
     "hostCapabilities": {},
     "hostContext": {
-      "openai/deepLink": { "url": "/parts?tag=bolt&sort=asc" }
+      "openai/deepLink": {
+        "url": "/parts/part_agent_dial"
+      }
     }
   }
 }

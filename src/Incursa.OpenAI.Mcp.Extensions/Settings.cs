@@ -33,6 +33,36 @@ public sealed record OpenAiSettingsReadResult(
             throw new InvalidOperationException("The settings schema must be an object schema with properties.");
         }
 
+        if (Schema.TryGetPropertyValue("required", out var required) &&
+            (required is not JsonArray keys || keys.Any(key =>
+                key is not JsonValue value || !value.TryGetValue<string>(out var name) || !properties.ContainsKey(name))))
+        {
+            throw new InvalidOperationException("Required settings must reference schema properties.");
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var group in Layout ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(group?.Title) || group.Items is null)
+            {
+                throw new InvalidOperationException("Settings groups require a title and items.");
+            }
+
+            foreach (var item in group.Items)
+            {
+                if (item is OpenAiSettingsPropertyItem field && !string.IsNullOrEmpty(field.Property) &&
+                    properties.ContainsKey(field.Property) && seen.Add(field.Property))
+                {
+                    continue;
+                }
+
+                if (item is not OpenAiSettingsToolItem tool || string.IsNullOrWhiteSpace(tool.Tool))
+                {
+                    throw new InvalidOperationException("Expected a named tool or a unique, known settings property.");
+                }
+            }
+        }
+
         var missing = properties.Select(static property => property.Key)
             .Where(property => !Values.ContainsKey(property))
             .ToArray();
@@ -103,6 +133,8 @@ public abstract record OpenAiSettingsItem;
 public sealed record OpenAiSettingsPropertyItem(
     [property: JsonPropertyName("property")] string Property) : OpenAiSettingsItem;
 
+/// <summary>A same-server action accepting empty arguments. Its MCP tool supplies the button title.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record OpenAiSettingsToolItem(
     [property: JsonPropertyName("tool")] string Tool,
     [property: JsonPropertyName("description")] string? Description = null) : OpenAiSettingsItem;
