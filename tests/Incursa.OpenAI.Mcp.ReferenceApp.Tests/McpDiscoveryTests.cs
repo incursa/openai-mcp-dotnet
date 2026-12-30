@@ -153,7 +153,7 @@ public sealed class McpDiscoveryTests(LoopbackFactory factory, ITestOutputHelper
     [Fact]
     public async Task Unreadable_initialize_version_returns_invalid_request()
     {
-        var token = TestContext.Current.CancellationToken;
+        var cancellationToken = TestContext.Current.CancellationToken;
         using var http = factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp");
         request.Headers.Add("X-Demo-User", "test-user");
@@ -165,9 +165,9 @@ public sealed class McpDiscoveryTests(LoopbackFactory factory, ITestOutputHelper
             System.Text.Encoding.UTF8,
             "application/json");
 
-        using var response = await http.SendAsync(request, token);
+        using var response = await http.SendAsync(request, cancellationToken);
         response.StatusCode.ShouldBe(System.Net.HttpStatusCode.BadRequest);
-        var error = JsonNode.Parse(await response.Content.ReadAsStringAsync(token))!;
+        var error = JsonNode.Parse(await response.Content.ReadAsStringAsync(cancellationToken))!;
         error["error"]!["code"]!.GetValue<int>().ShouldBe((int)McpErrorCode.InvalidRequest);
     }
 
