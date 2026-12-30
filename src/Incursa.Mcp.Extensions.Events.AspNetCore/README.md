@@ -4,14 +4,14 @@ ASP.NET Core services for authenticated, signed MCP Events webhook delivery.
 
 ## Register webhooks
 
-In a .NET 8 or .NET 10 ASP.NET Core application, install the webhook services and the official HTTP transport. The webhook package includes the Events contracts as a dependency.
+In a .NET 8 or .NET 10 ASP.NET Core application, install the webhook services and the official HTTP transport. The webhook package includes the Events contracts as a dependency. The commands below target .NET 10. For .NET 8 use transport version `2.4.1`, the last release with .NET 8 hosting assets.
 
 ```sh
 dotnet add package Incursa.Mcp.Extensions.Events.AspNetCore
-dotnet add package ModelContextProtocol.AspNetCore --version 2.4.1
+dotnet add package ModelContextProtocol.AspNetCore --version 2.5.0
 ```
 
-Register a catalog with the official MCP builder. Each definition supplies the input and payload schemas and a predicate that validates subscription arguments. Map the authenticated caller to a stable identity that includes the tenant or issuer when subject IDs can overlap.
+Register a catalog with the official MCP builder. Each definition supplies the input and payload schemas and a predicate that validates subscription arguments. Set `WebhookEventDefinition.Title` to include a display name in `events/list`. When it is absent, clients should display `name`. Subscriptions always use `name`. Map the authenticated caller to a stable identity that includes the tenant or issuer when subject IDs can overlap.
 
 Supply your own authorization service, subscription store, event definitions and principal mapping. Register services before building the app, then map the authenticated endpoint.
 

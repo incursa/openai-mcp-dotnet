@@ -53,6 +53,12 @@ internal static class ReferenceMcpRegistration
             MimeType = ProjectMimeType,
         });
 
+#if !RELEASED_MCP_PACKAGES
+        // The 1.0.0 packages predate the portable MCP Apps metadata helpers.
+        app.ProtocolTool.WithMcpAppEntrypoints(UiUri, McpAppEntrypoint.Global, McpAppEntrypoint.Thread);
+        ui.ProtocolResource!.WithMcpAppDisplayModes([McpAppDisplayMode.Inline, McpAppDisplayMode.Fullscreen], McpAppDisplayMode.Inline);
+#endif
+
         return builder.WithOpenAiEntrypoints(app, ui, new OpenAiGlobalEntryPoint(), new OpenAiThreadEntryPoint())
             .WithResources([project])
             .WithTools<ReferenceFormTool>()

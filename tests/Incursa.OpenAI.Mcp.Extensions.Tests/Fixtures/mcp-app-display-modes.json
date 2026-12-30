@@ -1,0 +1,7 @@
+{
+  "ui": {
+    "csp": { "resourceDomains": ["https://example.org"] },
+    "availableDisplayModes": ["inline", "fullscreen", "pip"],
+    "preferredDisplayMode": "fullscreen"
+  }
+}

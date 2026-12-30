@@ -16,12 +16,12 @@
     <ul id="projects"></ul>
   </main>
   <script type="module">
-    import { App } from "https://esm.sh/@modelcontextprotocol/ext-apps@2.0.4?bundle";
+    import { App } from "https://esm.sh/@modelcontextprotocol/ext-apps@2.2.0?bundle";
     import { OpenAIExtensions } from "https://esm.sh/@openai/mcp-extensions@0.2.1/app?bundle";
 
     const app = new App({ name: "reference-projects", version: "0.1.0" }, {
       availableDisplayModes: ["inline", "fullscreen"],
-    });
+    }, { autoResize: true, webMcpBridge: false });
     const extensions = new OpenAIExtensions(app);
     const status = document.querySelector("#status");
     const list = document.querySelector("#projects");

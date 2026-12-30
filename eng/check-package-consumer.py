@@ -34,12 +34,14 @@ def write_json(path, value):
 def check_direct_dependencies(package_id, package):
     events = "Incursa.Mcp.Extensions.Events"
     server = package_id == events + ".AspNetCore"
-    versions = {node.get("Include"): node.get("Version")
-                for node in ET.parse(ROOT / "Directory.Packages.props").iter("PackageVersion")}
+    pins = ET.parse(ROOT / "Directory.Packages.props").findall(".//PackageVersion")
     groups = package["packageDependencies"]
     if set(groups) != set(FRAMEWORKS):
         raise ValueError(f"{package_id} unexpected dependency groups: {sorted(groups)}")
     for framework, dependencies in groups.items():
+        condition = f"'$(TargetFramework)' == '{framework}'"
+        versions = {node.get("Include") or node.get("Update"): node.get("Version")
+                    for node in pins if node.get("Condition") in (None, condition)}
         expected = []
         if package_id != events:
             expected.append(("ModelContextProtocol", versions["ModelContextProtocol"]))

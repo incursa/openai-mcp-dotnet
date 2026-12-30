@@ -1,0 +1,17 @@
+[
+  {
+    "name": "mail.received",
+    "title": "Email received",
+    "description": "A new message arrived.",
+    "delivery": ["webhook"],
+    "inputSchema": { "type": "object" },
+    "payloadSchema": { "type": "object" }
+  },
+  {
+    "name": "mail.sent",
+    "description": "A message was sent.",
+    "delivery": ["webhook"],
+    "inputSchema": { "type": "object" },
+    "payloadSchema": { "type": "object" }
+  }
+]

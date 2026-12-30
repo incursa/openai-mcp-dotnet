@@ -27,9 +27,24 @@ Use these methods on the SDK's `IMcpServerBuilder` before starting the server.
 
 - `WithOpenAiEntrypoints(tool, resource, entrypoints)` registers a callable `McpServerTool` and its fixed `ui://` resource with MIME type `text/html;profile=mcp-app`. The SDK includes both in the MCP catalog, with the resource URI and entrypoints in `tools/list` metadata. Use `WithOpenAiDisplayModes` on the `ResourceContents` returned by the resource reader. Global and thread tools must accept `{}`.
 - `WithOpenAiMentionSearch(name, description, search)` registers an app-visible, read-only search tool and advertises its name under `openai/mentions`. Supply a fourth argument such as `searchHint: "projects"` to describe the results in the composer. Omit the hint to send just the search tool name. The search callback accepts a required string `query`, which may be empty, and returns `OpenAiMentionSearchResult`. The tool returns only MCP `resource_link` blocks in `structuredContent.items` with an empty `content` array. The callback owns filtering and authorization for its resources.
-- `WithOpenAiCapabilities(capabilities)` adds implemented capabilities to the SDK's existing `capabilities.extensions`. SDK 2.4.1 exposes them through `initialize` on `2025-11-25` and `server/discover` on `2026-07-28`. Register each capability's implementation before advertising it.
+- `WithOpenAiCapabilities(capabilities)` adds implemented capabilities to the SDK's existing `capabilities.extensions`. The SDK exposes them through `initialize` on `2025-11-25` and `server/discover` on `2026-07-28`. Register each capability's implementation before advertising it.
 
-### Entrypoints and labels
+### Portable MCP Apps metadata
+
+Use the SDK protocol objects to opt into `_meta.ui` before registering the tool and its fixed UI resource. These helpers leave `openai/ui` untouched.
+
+```csharp
+tool.ProtocolTool.WithMcpAppEntrypoints(
+    "ui://projects/index.html", McpAppEntrypoint.Global, McpAppEntrypoint.Thread);
+resource.ProtocolResource!.WithMcpAppDisplayModes(
+    [McpAppDisplayMode.Inline, McpAppDisplayMode.Fullscreen], McpAppDisplayMode.Inline);
+```
+
+Both entrypoints must accept `{}` and return a renderable result. The helper checks top-level `required` and `minProperties`. The server owns the remaining schema and handler constraints. File and website entrypoints belong to the OpenAI contract.
+
+Use `WithMcpAppDisplayModes` on a listing (`Resource`) or a read result (`ResourceContents`). Content metadata takes precedence. Supported values are `Inline`, `Fullscreen` and `Pip`. If both fields are present the preferred mode must be in the available list. Keep sending matching modes at view initialization for older hosts.
+
+### OpenAI entrypoints and labels
 
 The .NET builder accepts one to four entrypoints per tool and at most one of each type. The upstream wire array has no such multiplicity limit. Combine multiple website patterns in a single `OpenAiDeepLinkEntryPoint`.
 

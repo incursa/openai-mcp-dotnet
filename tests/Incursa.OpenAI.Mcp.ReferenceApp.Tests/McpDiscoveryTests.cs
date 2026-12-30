@@ -83,7 +83,7 @@ public sealed class McpDiscoveryTests(LoopbackFactory factory, ITestOutputHelper
         AssertJson(entrypoint["inputSchema"]!["properties"], "{}");
         AssertJson(entrypoint["_meta"], """
             {
-              "ui":{"resourceUri":"ui://incursa-reference/index.html"},
+              "ui":{"resourceUri":"ui://incursa-reference/index.html","entrypoints":[{"type":"global"},{"type":"thread"}]},
               "openai/ui":{"entrypoints":[{"type":"global"},{"type":"thread"}]}
             }
             """);
@@ -103,7 +103,9 @@ public sealed class McpDiscoveryTests(LoopbackFactory factory, ITestOutputHelper
         var ui = resources.Single()!;
         ui["uri"]!.GetValue<string>().ShouldBe(UiUri);
         ui["mimeType"]!.GetValue<string>().ShouldBe(UiMimeType);
-        AssertJson(ui["_meta"], """{"ui":{"csp":{"resourceDomains":["https://esm.sh"]}}}""");
+        AssertJson(ui["_meta"], """
+            {"ui":{"csp":{"resourceDomains":["https://esm.sh"]},"availableDisplayModes":["inline","fullscreen"],"preferredDisplayMode":"inline"}}
+            """);
 
         var linkedUri = entrypoint["_meta"]!["ui"]!["resourceUri"]!.GetValue<string>();
         await client.ReadResourceAsync(linkedUri, cancellationToken: cancellationToken);
@@ -111,6 +113,8 @@ public sealed class McpDiscoveryTests(LoopbackFactory factory, ITestOutputHelper
         content["uri"]!.GetValue<string>().ShouldBe(linkedUri);
         content["mimeType"]!.GetValue<string>().ShouldBe(UiMimeType);
         content["text"]!.GetValue<string>().ShouldContain("<title>Reference projects</title>");
+        content["text"]!.GetValue<string>().ShouldContain("@modelcontextprotocol/ext-apps@2.2.0");
+        content["text"]!.GetValue<string>().ShouldContain("webMcpBridge: false");
         AssertJson(content["_meta"], """
             {"openai/ui":{"availableDisplayModes":["inline","fullscreen"],"preferredDisplayMode":"inline"}}
             """);
@@ -144,6 +148,27 @@ public sealed class McpDiscoveryTests(LoopbackFactory factory, ITestOutputHelper
         projectContent["uri"]!.GetValue<string>().ShouldBe(projectUri);
         projectContent["mimeType"]!.GetValue<string>().ShouldBe("application/json");
         JsonNode.Parse(projectContent["text"]!.GetValue<string>())!["id"]!.GetValue<string>().ShouldBe("project_refresh");
+    }
+
+    [Fact]
+    public async Task Unreadable_initialize_version_returns_invalid_request()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var http = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp");
+        request.Headers.Add("X-Demo-User", "test-user");
+        request.Headers.Add("X-Demo-Tenant", "demo");
+        request.Headers.Add("X-Demo-Scopes", "reference.read");
+        request.Headers.Add("Accept", "application/json, text/event-stream");
+        request.Content = new StringContent(
+            """{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"\uD800","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}""",
+            System.Text.Encoding.UTF8,
+            "application/json");
+
+        using var response = await http.SendAsync(request, cancellationToken);
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.BadRequest);
+        var error = JsonNode.Parse(await response.Content.ReadAsStringAsync(cancellationToken))!;
+        error["error"]!["code"]!.GetValue<int>().ShouldBe((int)McpErrorCode.InvalidRequest);
     }
 
     [Fact]

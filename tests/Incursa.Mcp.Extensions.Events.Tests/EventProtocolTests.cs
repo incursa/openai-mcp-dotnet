@@ -36,6 +36,17 @@ public sealed class EventProtocolTests
     }
 
     [Fact]
+    public void Catalog_titles_are_optional_and_round_trip_without_changing_the_name()
+    {
+        var definition = new EventDefinition("mail.received", "A new message arrived.", JsonSerializer.SerializeToElement(new { }));
+        JsonSerializer.SerializeToElement(definition).TryGetProperty("title", out _).ShouldBeFalse();
+        var json = JsonSerializer.SerializeToElement(definition with { Title = "Email received" });
+        json.GetProperty("title").GetString().ShouldBe("Email received");
+        json.Deserialize<EventDefinition>()!.Name.ShouldBe(definition.Name);
+        json.Deserialize<EventDefinition>()!.Title.ShouldBe("Email received");
+    }
+
+    [Fact]
     public void Event_envelope_uses_stable_wire_names()
     {
         using var data = JsonDocument.Parse("{\"id\":7}");
