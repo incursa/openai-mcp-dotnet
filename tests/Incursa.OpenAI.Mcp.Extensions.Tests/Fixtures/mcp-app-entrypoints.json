@@ -1,0 +1,10 @@
+{
+  "ui": {
+    "visibility": ["app"],
+    "resourceUri": "ui://mail-server/inbox",
+    "entrypoints": [{ "type": "global" }, { "type": "thread" }]
+  },
+  "openai/ui": {
+    "entrypoints": [{ "type": "global" }, { "type": "file", "extensions": [".txt"] }]
+  }
+}

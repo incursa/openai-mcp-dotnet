@@ -7,8 +7,10 @@ All three packages support `net8.0` and `net10.0` and use the Apache-2.0 license
 | Package | Direct packages on net8.0 | Direct packages on net10.0 | Framework reference on both |
 | --- | --- | --- | --- |
 | Incursa.Mcp.Extensions.Events | None | None | None |
-| Incursa.Mcp.Extensions.Events.AspNetCore | Incursa.Mcp.Extensions.Events (build version), ModelContextProtocol 2.4.1, System.Text.Json 10.0.16 | Incursa.Mcp.Extensions.Events (build version), ModelContextProtocol 2.4.1 | Microsoft.AspNetCore.App |
-| Incursa.OpenAI.Mcp.Extensions | ModelContextProtocol 2.4.1, System.Text.Json 10.0.16 | ModelContextProtocol 2.4.1 | None |
+| Incursa.Mcp.Extensions.Events.AspNetCore | Incursa.Mcp.Extensions.Events (build version), ModelContextProtocol 2.4.1, System.Text.Json 10.0.16 | Incursa.Mcp.Extensions.Events (build version), ModelContextProtocol 2.5.0 | Microsoft.AspNetCore.App |
+| Incursa.OpenAI.Mcp.Extensions | ModelContextProtocol 2.4.1, System.Text.Json 10.0.16 | ModelContextProtocol 2.5.0 | None |
+
+The .NET 8 HTTP transport requires exactly `ModelContextProtocol` 2.4.1. The .NET 10 sample uses the 2.5.0 transport. See the [SDK compatibility decision](upstream-references.md#c-sdk).
 
 Package versions are minimums. External versions come from Directory.Packages.props. The base runtime is implicit. Transitive packages such as ModelContextProtocol.Core are resolved by NuGet and excluded from this table.
 

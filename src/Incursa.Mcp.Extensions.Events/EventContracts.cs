@@ -21,7 +21,13 @@ namespace Incursa.Mcp.Extensions.Events;
 public sealed record EventDefinition(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("description")] string? Description,
-    [property: JsonPropertyName("schema")] JsonElement Schema);
+    [property: JsonPropertyName("schema")] JsonElement Schema)
+{
+    /// <summary>Gets the optional display title. Clients fall back to the event name when omitted.</summary>
+    [JsonPropertyName("title")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Title { get; init; }
+}
 
 /// <summary>A cursor-paginated event definition page.</summary>
 public sealed record EventDefinitionPage(
@@ -76,7 +82,13 @@ public sealed record WebhookEventDefinition(
     string Description,
     JsonElement InputSchema,
     JsonElement PayloadSchema,
-    Func<JsonElement, bool> ValidateArguments);
+    Func<JsonElement, bool> ValidateArguments)
+{
+    /// <summary>Gets the optional display title. Clients fall back to the event name when omitted.</summary>
+    [JsonPropertyName("title")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Title { get; init; }
+}
 
 /// <summary>An event instance delivered to a subscriber.</summary>
 public sealed record EventEnvelope(

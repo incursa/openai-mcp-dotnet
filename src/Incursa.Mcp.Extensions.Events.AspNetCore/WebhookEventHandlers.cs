@@ -16,6 +16,7 @@ using System.Security.Authentication;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol;
@@ -33,6 +34,11 @@ internal sealed class WebhookEventHandlers(
 
     private static readonly JsonElement EmptyArguments = JsonSerializer.Deserialize<JsonElement>("{}");
 
+    private static readonly JsonSerializerOptions CatalogOptions = new()
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
     public ValueTask<JsonNode?> ListAsync(RequestContext<JsonNode?> context, CancellationToken cancellationToken)
     {
         var parameters = ReadParameters(context);
@@ -44,12 +50,13 @@ internal sealed class WebhookEventHandlers(
         var events = catalog.Values.OrderBy(definition => definition.Name, StringComparer.Ordinal).Select(definition => new
         {
             name = definition.Name,
+            title = definition.Title,
             description = definition.Description,
             delivery = new[] { "webhook" },
             inputSchema = definition.InputSchema,
             payloadSchema = definition.PayloadSchema,
         });
-        return ValueTask.FromResult<JsonNode?>(Complete(context, new() { ["events"] = JsonSerializer.SerializeToNode(events) }));
+        return ValueTask.FromResult<JsonNode?>(Complete(context, new() { ["events"] = JsonSerializer.SerializeToNode(events, CatalogOptions) }));
     }
 
     public async ValueTask<JsonNode?> SubscribeAsync(RequestContext<JsonNode?> context, CancellationToken cancellationToken)

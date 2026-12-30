@@ -25,6 +25,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ModelContextProtocol;
@@ -44,6 +45,31 @@ public sealed class McpEventTests
     private const string SubscriptionScopes = "reference.read reference.events";
 
     private static CancellationToken TestCancellation => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(Modern)]
+    [InlineData(Legacy)]
+    public async Task Catalog_includes_only_configured_event_titles(string version)
+    {
+        var schema = JsonSerializer.SerializeToElement(new { type = "object" });
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddMcpServer().WithHttpTransport().WithMcpEventWebhooks(
+            [
+                new("mail.sent", "A message was sent.", schema, schema, _ => true),
+                new("mail.received", "A new message arrived.", schema, schema, _ => true) { Title = "Email received" },
+            ],
+            _ => "test");
+        await using var app = builder.Build();
+        app.MapMcp("/mcp");
+        await app.StartAsync(TestCancellation);
+        using var http = app.GetTestClient();
+        await using var client = await ConnectAsync(http, version: version);
+        var list = await SendAsync(client, EventProtocolConstants.ListMethod);
+        var fixture = Path.Combine(AppContext.BaseDirectory, "Fixtures", "events-list.json");
+        JsonNode.DeepEquals(list["events"], JsonNode.Parse(await File.ReadAllTextAsync(fixture, TestCancellation))).ShouldBeTrue();
+        list["resultType"]?.GetValue<string>().ShouldBe(version == Modern ? "complete" : null);
+    }
 
     [Theory]
     [InlineData(Modern)]

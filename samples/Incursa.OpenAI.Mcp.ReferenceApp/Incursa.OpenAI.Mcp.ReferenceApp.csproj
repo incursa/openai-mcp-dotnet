@@ -4,6 +4,7 @@
     <RootNamespace>Incursa.OpenAI.Mcp.ReferenceApp</RootNamespace>
     <AssemblyName>Incursa.OpenAI.Mcp.ReferenceApp</AssemblyName>
     <IsPackable>false</IsPackable>
+    <DefineConstants Condition="'$(UseReleasedMcpPackages)' == 'true'">$(DefineConstants);RELEASED_MCP_PACKAGES</DefineConstants>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>

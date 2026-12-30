@@ -13,4 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\samples\Incursa.OpenAI.Mcp.ReferenceApp\Incursa.OpenAI.Mcp.ReferenceApp.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -34,6 +34,65 @@ public sealed class ConformanceTests
     }
 
     [Fact]
+    public void PortableEntrypointsPreserveVisibilityAndIndependentOpenAiEntries()
+    {
+        var tool = new Tool
+        {
+            Name = "inbox",
+            Meta = JsonNode.Parse("""{"ui":{"visibility":["app"]}}""")!.AsObject(),
+        };
+        tool.WithMcpAppEntrypoints("ui://mail-server/inbox", McpAppEntrypoint.Global, McpAppEntrypoint.Thread, McpAppEntrypoint.Global);
+        tool.Meta!.ContainsKey("openai/ui").ShouldBeFalse();
+        tool.WithOpenAiEntrypoints("ui://mail-server/inbox", new OpenAiGlobalEntryPoint(), new OpenAiFileEntryPoint(".txt"));
+        AssertFixture("mcp-app-entrypoints.json", tool.Meta);
+    }
+
+    [Fact]
+    public void PortableEntrypointsRequireAUiResourceAndEmptyArguments()
+    {
+        var tool = new Tool { Name = "inbox" };
+        Should.Throw<ArgumentException>(() => tool.WithMcpAppEntrypoints("https://example.org", McpAppEntrypoint.Global));
+        Should.Throw<ArgumentException>(() => tool.WithMcpAppEntrypoints("ui://mail/inbox"));
+        Should.Throw<ArgumentOutOfRangeException>(() => tool.WithMcpAppEntrypoints("ui://mail/inbox", (McpAppEntrypoint)9));
+        tool.InputSchema = JsonSerializer.Deserialize<JsonElement>("""{"type":"object","required":["folder"]}""");
+        Should.Throw<ArgumentException>(() => tool.WithMcpAppEntrypoints("ui://mail/inbox", McpAppEntrypoint.Thread));
+        tool.InputSchema = JsonSerializer.Deserialize<JsonElement>("""{"type":"object","minProperties":1}""");
+        Should.Throw<ArgumentException>(() => tool.WithMcpAppEntrypoints("ui://mail/inbox", McpAppEntrypoint.Global));
+        tool.Meta.ShouldBeNull();
+    }
+
+    [Fact]
+    public void PortableDisplayModesPreserveCspOnListingsAndContent()
+    {
+        var listing = new Resource { Name = "Inbox", Uri = "ui://mail/inbox" };
+        var content = new TextResourceContents { Uri = listing.Uri, Text = "Inbox" };
+        listing.Meta = JsonNode.Parse("""{"ui":{"csp":{"resourceDomains":["https://example.org"]}}}""")!.AsObject();
+        content.Meta = listing.Meta.DeepClone().AsObject();
+        McpAppDisplayMode[] modes = [McpAppDisplayMode.Inline, McpAppDisplayMode.Fullscreen, McpAppDisplayMode.Pip];
+        listing.WithMcpAppDisplayModes(modes, McpAppDisplayMode.Fullscreen);
+        content.WithMcpAppDisplayModes(modes, McpAppDisplayMode.Fullscreen);
+        AssertFixture("mcp-app-display-modes.json", listing.Meta);
+        AssertFixture("mcp-app-display-modes.json", content.Meta);
+        Should.Throw<ArgumentException>(() => listing.WithMcpAppDisplayModes([McpAppDisplayMode.Inline], McpAppDisplayMode.Pip));
+        Should.Throw<ArgumentOutOfRangeException>(() => content.WithMcpAppDisplayModes([(McpAppDisplayMode)99]));
+    }
+
+    [Fact]
+    public void PortableAndOpenAiPreferencesCanBeDeclaredIndependently()
+    {
+        var content = new TextResourceContents { Uri = "ui://mail/inbox", Text = "Inbox" };
+        content.WithMcpAppDisplayModes();
+        content.Meta.ShouldBeNull();
+        content.WithOpenAiDisplayModes([OpenAiDisplayMode.Inline]);
+        content.Meta!.ContainsKey("ui").ShouldBeFalse();
+        content.WithMcpAppDisplayModes(preferredDisplayMode: McpAppDisplayMode.Pip);
+        JsonNode.DeepEquals(content.Meta, JsonNode.Parse("""
+            {"ui":{"preferredDisplayMode":"pip"},"openai/ui":{"availableDisplayModes":["inline"]}}
+            """)).ShouldBeTrue();
+        Should.Throw<ArgumentException>(() => content.WithMcpAppDisplayModes([McpAppDisplayMode.Inline]));
+    }
+
+    [Fact]
     public void SettingsCapabilityMatchesUpstreamFixture()
     {
         var actual = new OpenAiServerCapabilities()
