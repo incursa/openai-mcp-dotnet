@@ -267,6 +267,27 @@ public sealed class ConformanceTests
     }
 
     [Fact]
+    public void MessagesAndModelContextEncodeBinaryContentOnce()
+    {
+        byte[] bytes = [0xfb, 0xff];
+        var image = ImageContentBlock.FromBytes(bytes, "image/png").WithOpenAiPresentation("Preview");
+        var message = Serialize(OpenAiMessageParams.Create([image]));
+        message["content"]![0]!["data"]!.GetValue<string>().ShouldBe("+/8=");
+        var decoded = message.Deserialize<OpenAiMessageParams>(OpenAiMcpJson.Default)!;
+        decoded.Content.Single().ShouldBeOfType<ImageContentBlock>().DecodedData.ToArray().ShouldBe(bytes);
+
+        var attachment = new EmbeddedResourceBlock
+        {
+            Resource = BlobResourceContents.FromBytes(bytes, "cad://parts/bolt", "application/octet-stream"),
+        };
+        var context = Serialize(new OpenAiModelContextParams([attachment]));
+        context["content"]![0]!["resource"]!["blob"]!.GetValue<string>().ShouldBe("+/8=");
+        var update = context.Deserialize<OpenAiModelContextParams>(OpenAiMcpJson.Default)!;
+        var embedded = update.Content!.Single().ShouldBeOfType<EmbeddedResourceBlock>();
+        embedded.Resource.ShouldBeOfType<BlobResourceContents>().DecodedData.ToArray().ShouldBe(bytes);
+    }
+
+    [Fact]
     public void HostFileAndRectangleContractsMatchExamples()
     {
         AssertFixture("file-open.json", Serialize(new OpenAiFileOpenParams("/workspace/parts/hex-bolt.stl")));
@@ -326,10 +347,10 @@ public sealed class ConformanceTests
         var text = new TextContentBlock { Text = "A", Meta = new JsonObject { ["other"] = 1 } };
         text.WithOpenAiPresentation("Title").WithOpenAiPresentation(description: "Details");
         JsonNode.DeepEquals(text.Meta, JsonNode.Parse("""{"other":1,"openai/title":"Title","openai/description":"Details"}""")).ShouldBeTrue();
-        var image = new ImageContentBlock { Data = new byte[] { 97 }, MimeType = "image/png" };
+        var image = ImageContentBlock.FromBytes(new byte[] { 97 }, "image/png");
         image.WithOpenAiPresentation("Alt", "Description");
         image.Meta!["openai/description"]!.GetValue<string>().ShouldBe("Description");
-        var audio = new AudioContentBlock { Data = new byte[] { 97 }, MimeType = "audio/wav" };
+        var audio = AudioContentBlock.FromBytes(new byte[] { 97 }, "audio/wav");
         Should.Throw<NotSupportedException>(() => new OpenAiModelContextParams([audio]));
         Should.Throw<NotSupportedException>(() => OpenAiMessageParams.Create([audio]));
     }
