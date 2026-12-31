@@ -412,7 +412,7 @@ public sealed class ContractValidationTests
         var json = JsonSerializer.Serialize(original, OpenAiMcpJson.Default);
         var message = JsonSerializer.Deserialize<OpenAiMessageParams>(json, OpenAiMcpJson.Default)!;
         message.Role.ShouldBe("user");
-        var audio = new AudioContentBlock { Data = new byte[] { 97 }, MimeType = "audio/wav" };
+        var audio = AudioContentBlock.FromBytes(new byte[] { 97 }, "audio/wav");
         Should.Throw<NotSupportedException>(() => message with { Content = [audio] });
         Should.Throw<ArgumentNullException>(() => message with { Content = null! });
     }

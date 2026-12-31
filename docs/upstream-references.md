@@ -4,7 +4,7 @@ These revisions define the implementation and conformance baseline. Release hist
 
 | Upstream | Reference | Purpose |
 | --- | --- | --- |
-| Model Context Protocol C# SDK | `5888357c9bcca0e23ecaea591cd11ac7be4a1bbe` | Reviewed source. Runtime pins by framework below |
+| Model Context Protocol C# SDK | `197755ca397060faa5deb99af7997465c07dd487` | Reviewed source. Runtime pins by framework below |
 | MCP Apps | `28501ce9f6db6f3adf170915ebdbb2dac6915da3` | Draft wire contract and official JavaScript bridge |
 | OpenAI MCP Extensions | `node-v0.3.0` / `python-v0.3.0`, `8ffe0f651cf6118f666f6c3e76904b1d98a86ae9` | OpenAI wire contracts and reference fixtures |
 | MCP Events | `537c03d0815f422ce2b347651185164d53abbd32` | SEP-3415 Beta normative Events contract |
@@ -13,6 +13,15 @@ These revisions define the implementation and conformance baseline. Release hist
 | OpenAI Apps SDK examples | `18cc38e78a968712c357bacdc3c79fead5bfc6b4` | Reference application patterns |
 
 The historical MCP Events design sketch is rationale only. SEP-3415 Beta is normative. OpenAI's documented ChatGPT profile remains a distinct webhook-only compatibility profile.
+
+## 2026-12-31 synchronization
+
+### C# SDK
+
+The [default-branch comparison](https://github.com/modelcontextprotocol/csharp-sdk/compare/5888357c9bcca0e23ecaea591cd11ac7be4a1bbe...197755ca397060faa5deb99af7997465c07dd487) contains one [binary content fix](https://github.com/modelcontextprotocol/csharp-sdk/commit/197755ca397060faa5deb99af7997465c07dd487).
+
+- **Reference implementation and wire behavior.** The SDK preserves base64 text when reading and writing `ImageContentBlock`, `AudioContentBlock` and `BlobResourceContents` as concrete types. This prevents double encoding on write and premature decoding on read. Messages and model context already use the SDK's `ContentBlock` and `ResourceContents` converters for images and embedded blobs. Both reject audio. Resource writes encode raw bytes once into a string.
+- **Packaging.** The fix is unreleased. .NET 10 stays on [v2.5.0](https://github.com/modelcontextprotocol/csharp-sdk/releases/tag/v2.5.0) and .NET 8 stays on v2.4.1.
 
 ## 2026-12-30 synchronization
 
