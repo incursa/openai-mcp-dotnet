@@ -1,8 +1,14 @@
 name: Qualify public NuGet packages
 
+run-name: ${{ inputs.request_signed_promotion && format('Publish {0}', inputs.package_version) || format('Qualify {0}', inputs.package_version) }}
+
 on:
   workflow_dispatch:
     inputs:
+      expected_commit:
+        description: Exact main revision selected by the release planner
+        required: false
+        type: string
       request_signed_promotion:
         description: Request one central review to sign and publish to NuGet.org
         type: boolean
@@ -27,8 +33,14 @@ jobs:
   version:
     runs-on: ubuntu-latest
     env:
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
       PACKAGE_VERSION: ${{ inputs.package_version }}
     steps:
+      - name: Bind automatic requests to the tested revision
+        if: inputs.expected_commit != ''
+        env:
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+        run: test "$GITHUB_SHA" = "$EXPECTED_COMMIT"
       - name: Require a fresh public dispatch on protected main
         env:
           PROTECTED: ${{ github.ref_protected }}
@@ -52,8 +64,9 @@ jobs:
           case "$SIGN_ONLY:$PROMOTION" in
             false:false) echo "Qualification only. No signing or publication." ;;
             false:true)
-              if [[ "$SIGNED_ONLY" != true || "$PACKAGE_VERSION" != 1.0.1 ]]; then
-                echo "::error::Promotion requires signed-only mode and the reviewed version 1.0.1."
+              if [[ "$SIGNED_ONLY" != true || ( "$PACKAGE_VERSION" != 1.0.1 &&
+                    ( "${EXPECTED_COMMIT:-}" != "$GITHUB_SHA" || "${GITHUB_ACTOR:-}" != 'github-actions[bot]' ) ) ]]; then
+                echo "::error::Use the reviewed version or an automatic request for this revision."
                 exit 1
               fi
               ;;
@@ -75,7 +88,7 @@ jobs:
 
   qualify-signing:
     if: >-
-      inputs.request_signed_promotion && !inputs.sign_only && inputs.package_version == '1.0.1' &&
+      inputs.request_signed_promotion && !inputs.sign_only && (inputs.package_version == '1.0.1' || (inputs.expected_commit == github.sha && github.actor == 'github-actions[bot]')) &&
       github.ref == 'refs/heads/main' && github.ref_protected && !github.event.repository.private &&
       github.run_attempt == '1' && vars.SIGNED_RELEASES_ONLY == 'true'
     needs: validate
@@ -108,8 +121,8 @@ jobs:
 
   construct-nuget:
     if: >-
-      github.event_name == 'workflow_dispatch' && inputs.package_version == '1.0.1' &&
-      inputs.request_signed_promotion && !inputs.sign_only &&
+      github.event_name == 'workflow_dispatch' &&
+      inputs.request_signed_promotion && !inputs.sign_only && (inputs.package_version == '1.0.1' || (inputs.expected_commit == github.sha && github.actor == 'github-actions[bot]')) &&
       github.repository_id == '1483686281' && github.ref == 'refs/heads/main' &&
       github.ref_protected && github.run_attempt == '1' && !github.event.repository.private &&
       vars.SIGNED_RELEASES_ONLY == 'true' && needs.qualify-signing.result == 'success'
@@ -142,6 +155,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PROFILE: nuget-packages
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
           REQUESTED_VERSION: ${{ inputs.package_version }}
           PROMOTION: ${{ inputs.request_signed_promotion }}
           SIGN_ONLY: ${{ inputs.sign_only }}
@@ -177,6 +191,7 @@ jobs:
           DESTINATION: ${{ steps.verified.outputs.destination }}
           BINDING: ${{ steps.verified.outputs.profile }}
           VERSION: ${{ steps.verified.outputs.version }}
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
           REQUESTED_VERSION: ${{ inputs.package_version }}
           SIGN_ONLY: ${{ inputs.sign_only }}
           PROMOTION: ${{ inputs.request_signed_promotion }}
@@ -185,7 +200,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$VERSION" == "$REQUESTED_VERSION" && "$BINDING" == 588fa26f7adbc61ec4b560cb2b893be1a195af480b8ef95ea3780ea9190c3a79 ]]
-          [[ "$VERSION" == 1.0.1 && "$SIGN_ONLY:$PROMOTION:$MODE:$DESTINATION" == false:true:request-signed-promotion:public ]]
+          [[ ( "$VERSION" == 1.0.1 || ( "${EXPECTED_COMMIT:-}" == "$GITHUB_SHA" && "${GITHUB_ACTOR:-}" == 'github-actions[bot]' ) ) && "$SIGN_ONLY:$PROMOTION:$MODE:$DESTINATION" == false:true:request-signed-promotion:public ]]
           [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ && "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
           {
             echo '### Signing candidate'
@@ -201,7 +216,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   request-signed-promotion:
-    if: inputs.request_signed_promotion && !inputs.sign_only && inputs.package_version == '1.0.1'
+    if: inputs.request_signed_promotion && !inputs.sign_only && (inputs.package_version == '1.0.1' || (inputs.expected_commit == github.sha && github.actor == 'github-actions[bot]'))
     needs: construct-nuget
     runs-on: ubuntu-latest
     timeout-minutes: 5
