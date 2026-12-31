@@ -46,6 +46,14 @@ class ReleaseBoundaryTests(unittest.TestCase):
         for sign_only, promotion in (("true", "true"), ("true", "false"), ("", "true"), ("false", "")):
             self.assertNotEqual(invoke(script, SIGN_ONLY=sign_only, PROMOTION=promotion), 0)
 
+    def test_automatic_promotion_requires_exact_revision_and_workflow_identity(self):
+        script = WORKFLOW.split("        run: |", 1)[1].split("      - name: Check the version")[0]
+        request = dict(PROMOTION="true", PACKAGE_VERSION="3.2.1", GITHUB_ACTOR="github-actions[bot]",
+                       EXPECTED_COMMIT="a" * 40)
+        self.assertEqual(invoke(script, **request), 0)
+        for invalid in (dict(GITHUB_ACTOR="other"), dict(EXPECTED_COMMIT="b" * 40), dict(EXPECTED_COMMIT="")):
+            self.assertNotEqual(invoke(script, **(request | invalid)), 0)
+
     def test_handoff_requires_matching_public_readback_and_review(self):
         handoff, approval = WORKFLOW.split("      - name: Record operator handoff", 1)[1].split(
             "  request-signed-promotion:", 1)
